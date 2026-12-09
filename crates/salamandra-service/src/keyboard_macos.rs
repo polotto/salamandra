@@ -37,7 +37,8 @@ extern "C" {
     fn AXIsProcessTrusted() -> bool;
 }
 
-fn trusted() -> bool {
+/// Se o Salamandra já tem a permissão de Acessibilidade.
+pub fn trusted() -> bool {
     // Só consulta a permissão de Acessibilidade; não recebe ponteiro.
     unsafe { AXIsProcessTrusted() }
 }

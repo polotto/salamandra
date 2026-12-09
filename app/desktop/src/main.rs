@@ -7,6 +7,7 @@ mod autostart;
 mod commands;
 mod dialogs;
 mod infra;
+mod permissions;
 mod shell;
 mod signals;
 
