@@ -1,10 +1,8 @@
-<script module lang="ts">
-  let nextList = 0;
-</script>
-
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { installedApps } from "./api";
+  import AppPicker from "./AppPicker.svelte";
+  import KeyPicker from "./KeyPicker.svelte";
+  import ModifierChecks from "./ModifierChecks.svelte";
+  import { hostKeyFromEvent, hostKeyOptions } from "./hostKeys";
   import { t } from "./i18n.svelte";
   import type { Builtin, CustomAction, Modifier } from "./types";
 
@@ -23,14 +21,6 @@
     allowDefault?: boolean;
     allowHyper?: boolean;
   } = $props();
-
-  const listId = `installed-apps-${nextList++}`;
-  let apps = $state<string[]>([]);
-  onMount(() => {
-    installedApps()
-      .then((names) => (apps = names))
-      .catch((e) => console.warn("apps", e));
-  });
 
   const isMac = navigator.userAgent.includes("Mac");
   const allKinds: [Kind, string][] = [
@@ -102,17 +92,19 @@
 </select>
 {#if action?.type === "Keys"}
   {@const keys = action}
-  <span class="mods">
-    {#each modifiers as m}
-      <label><input type="checkbox" checked={keys.modifiers.includes(m)} onchange={() => toggle(keys, m)} />{modifierLabel(m)}</label>
-    {/each}
-  </span>
-  <input class="field short" placeholder={t("Tecla")} bind:value={keys.key} />
+  <ModifierChecks
+    items={modifiers.map((m) => [m, modifierLabel(m)])}
+    isOn={(m) => keys.modifiers.includes(m)}
+    toggle={(m) => toggle(keys, m)}
+  />
+  <KeyPicker
+    bind:value={keys.key}
+    options={hostKeyOptions}
+    fromEvent={hostKeyFromEvent}
+    onmodifiers={(m) => (keys.modifiers = modifiers.filter((x) => ({ Ctrl: m.ctrl, Shift: m.shift, Alt: m.alt, Cmd: m.meta })[x]))}
+  />
 {:else if action?.type === "OpenApp"}
-  <input class="field" list={listId} placeholder={t("Nome do app")} bind:value={action.name} />
-  <datalist id={listId}>
-    {#each apps as name}<option value={name}></option>{/each}
-  </datalist>
+  <AppPicker bind:value={action.name} />
 {:else if action?.type === "OpenUrl"}
   <input class="field" placeholder={t("Endereço")} bind:value={action.url} />
 {:else if action?.type === "Command"}
@@ -129,24 +121,16 @@
 {/if}
 
 <style>
-  .mods,
-  .mods label,
   .args {
     display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .args {
     flex: 1;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
   .field {
     flex: 1;
     min-width: 160px;
-  }
-  .field.short {
-    flex: 0 0 90px;
-    min-width: 0;
   }
   .hint {
     color: var(--muted);

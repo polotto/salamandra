@@ -41,5 +41,7 @@ export async function listen<T>(name: string, handler: (payload: T) => void): Pr
 }
 
 export const openFile = () => invoke<string | null>("dialog_open");
+/** Escolhe um app no sistema de arquivos; devolve o caminho. */
+export const openApp = () => invoke<string | null>("dialog_open_app");
 export const saveFile = (defaultPath: string) => invoke<string | null>("dialog_save", { defaultPath });
 export const confirmDialog = (message: string) => invoke<boolean>("dialog_confirm", { message });
