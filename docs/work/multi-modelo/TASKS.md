@@ -1,5 +1,7 @@
 # Tasks: multi-modelo e logo
 
+> Histórico: o Tauri saiu em 09/12/2026 (wry + tao). As menções a ele abaixo descrevem o que foi feito na época.
+
 Objetivo: o Salamandra ganha logo e passa a reconhecer outros mouses Redragon,
 começando pelos mais populares, deixando claro o que nunca foi testado no físico.
 
@@ -144,5 +146,4 @@ O mesmo PID cobre modelos com sensores diferentes (ver "Lista de mouses do ofici
 
 ## Integração
 - [x] I.1 `verify` verde com os 4 modelos da tabela (M901-1, Impact, Invader, Cobra; o Griffin segue fora até a P.4)
-- [x] I.2 (feito nas versões 0.3.0 e 0.4.0) nova versão: subir em `Cargo.toml`, `app/package.json` e
-  `tauri.conf.json`, tag `vX.Y.Z`, conferir o rascunho da release
+- [x] I.2 (feito nas versões 0.3.0 e 0.4.0) nova versão: subir em `Cargo.toml`, `app/package.json`, tag `vX.Y.Z`, conferir o rascunho da release

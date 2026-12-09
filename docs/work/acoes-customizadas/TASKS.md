@@ -1,5 +1,7 @@
 # Tasks: ações customizadas (estilo BetterTouchTool)
 
+> Histórico: o Tauri saiu em 09/12/2026 (wry + tao). As menções a ele abaixo descrevem o que foi feito na época.
+
 Objetivo: o Salamandra deixa o usuário trocar o que cada atalho do mouse faz
 no PC: macro de teclas, Mission Control, Hyper Key, abrir app ou URL, rodar
 comando e sequência com pausa.
