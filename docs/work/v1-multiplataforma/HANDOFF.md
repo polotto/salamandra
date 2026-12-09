@@ -4,7 +4,7 @@ Atualizado em: 11/10/2026
 
 ## Objetivo
 Salamandra v1: 100% das funções do software oficial do M901-1 (só Windows),
-rodando em Windows, Linux e macOS. Rust (núcleo, HID, serviço, CLI) + Tauri 2
+rodando em Windows, Linux e macOS. Rust (núcleo, HID, serviço, CLI) + wry/tao
 com Svelte 5 (app).
 
 ## Estado atual
@@ -40,8 +40,7 @@ com Svelte 5 (app).
 ## Próximos passos
 1. Trilha B: velocidade do ponteiro, aceleração e duplo clique por sistema.
 2. C.7: trocar os singletons do front por instâncias injetadas.
-3. Nova versão: subir a versão em `Cargo.toml`, `app/package.json` e
-   `tauri.conf.json`, criar a tag `vX.Y.Z`, conferir o rascunho e publicar.
+3. Nova versão: subir a versão em `Cargo.toml`, `app/package.json`, criar a tag `vX.Y.Z`, conferir o rascunho e publicar.
 
 ## Bloqueios e dúvidas em aberto
 - Mídia "player" do oficial ainda sem código mapeado.
@@ -52,13 +51,13 @@ com Svelte 5 (app).
 ## Como verificar
 - `verify .` (testes Rust, clippy, fmt, `svelte-check`, checagem de i18n)
 - com o mouse: `cargo run -p salamandra-cli -- show`
-- app: `cd app && npm run tauri dev`; release: `npm run tauri build -- --bundles app`
+- app: `./run.sh dev`; release: `./run.sh build`; instalar no macOS: `./run.sh install`
 
 ## Arquivos principais
 - `docs/protocol.md`, `docs/official-features.md`
 - `crates/salamandra-core/src/`: protocolo, modelos, eventos, `Mouse`
 - `crates/salamandra-hid`, `crates/salamandra-service`, `crates/salamandra-cli`
-- `app/src-tauri/src/lib.rs`: comandos Tauri, bandeja, serviço
+- `app/desktop/src/`: janela wry + tao, comandos, bandeja, serviço
 - `app/src/lib/`: `state.svelte.ts`, `ProfileEditor.svelte`,
   `ButtonsTab.svelte`, `MacrosView.svelte`, `i18n.svelte.ts`, `nativeFeel.ts`
 
@@ -73,7 +72,6 @@ com Svelte 5 (app).
   Hyper e atalhos de teclado no macOS. Detalhes no `AGENTS.md`.
 - Validado no Mac de trabalho pelo dono (Hyper, atalhos, janelas, seletores).
 - Comandos atuais: `./run.sh dev`, `./run.sh build` e `./run.sh install` (macOS, instala em `~/Applications`).
-- As menções a `tauri` acima são históricas.
 - Pendente: `.msi`, `.rpm` e AppImage; menu do macOS traduzido; atalhos de teclado fora do macOS.
 
 ## Entregas de 09/12/2026 (PRs 24 a 29)
