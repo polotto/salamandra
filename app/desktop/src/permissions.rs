@@ -96,11 +96,17 @@ pub fn checklist(os: Os, probe: &Probe) -> Vec<Item> {
 pub fn open_settings(id: &str) -> Result<(), salamandra_core::Error> {
     #[cfg(target_os = "macos")]
     if id == "accessibility" {
-        return std::process::Command::new("open")
+        let status = std::process::Command::new("open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             .status()
-            .map_err(|e| salamandra_core::Error::Io(e.to_string()))
-            .map(|_| ());
+            .map_err(|e| salamandra_core::Error::Io(e.to_string()))?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(salamandra_core::Error::Io(
+                "não deu para abrir os ajustes do sistema".into(),
+            ))
+        };
     }
     Err(salamandra_core::Error::Invalid(format!(
         "sem ajustes para abrir: {id}"
