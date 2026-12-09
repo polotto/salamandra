@@ -32,6 +32,21 @@
     });
   });
 
+  let autostart = $state(false);
+  api.autostartEnabled().then((on) => (autostart = on)).catch(() => {});
+  async function toggleAutostart(box: HTMLInputElement) {
+    const on = box.checked;
+    try {
+      await api.setAutostart(on);
+      autostart = on;
+      app.error = null;
+    } catch (e) {
+      // O estado não mudou, então o Svelte não redesenha: desfaz a marca na mão.
+      box.checked = autostart;
+      app.error = String(e);
+    }
+  }
+
   let version = $state("");
   api.appVersion().then((v) => (version = v));
 
@@ -153,6 +168,14 @@
           <p class="muted">{t("Projeto independente, sem vínculo com a Redragon. Licença MIT.")}</p>
         </div>
         <div class="card">
+          <h3>{t("Iniciar com o sistema")}</h3>
+          <label class="autostart">
+            <input type="checkbox" checked={autostart} onchange={(e) => toggleAutostart(e.currentTarget)} />
+            {t("Abrir o Salamandra ao entrar no sistema")}
+          </label>
+          <p class="muted">{t("Ele abre escondido na bandeja e já aplica seus atalhos.")}</p>
+        </div>
+        <div class="card">
           <h3>{t("Backup do mouse")}</h3>
           <p class="muted">{t("Salva tudo o que está no mouse: perfis, botões e macros.")}</p>
           <div class="actions">
@@ -173,3 +196,11 @@
     {/if}
   </main>
 </div>
+
+<style>
+  .autostart {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>

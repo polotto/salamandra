@@ -89,6 +89,7 @@ testou com o mouse naquele sistema. Se você testou, conte numa issue.
 | Macros: 15, até 63 ações, gravação do teclado com tempo real, edição | pronto |
 | Salvar e carregar perfil em arquivo, backup, restaurar, padrão de fábrica | pronto |
 | Ícone na bandeja e avisos do mouse na tela (perfil, DPI, polling) | pronto |
+| Iniciar com o sistema, escondido na bandeja (aba Sobre) | pronto |
 | Velocidade do ponteiro, aceleração e duplo clique (ajustes do sistema) | a fazer |
 
 A lista completa, com onde cada função fica no mouse, está em

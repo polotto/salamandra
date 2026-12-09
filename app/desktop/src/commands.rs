@@ -87,6 +87,11 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 self.keyboard.lock().map_err(poisoned)?.replace(config);
                 Ok(Value::Null)
             }
+            "autostart_enabled" => out(crate::autostart::is_enabled()),
+            "set_autostart" => {
+                crate::autostart::set_enabled(arg(args, "enabled")?)?;
+                Ok(Value::Null)
+            }
             "installed_apps" => out(crate::infra::installed_apps()),
             "app_version" => out(env!("CARGO_PKG_VERSION")),
             other => Err(Error::Invalid(format!("comando desconhecido: {other}"))),
