@@ -29,6 +29,9 @@ export const keyboardConfig = () => invoke<{ config: KeyboardConfig; load_error:
 export const setKeyboardConfig = (config: KeyboardConfig) => invoke<void>("set_keyboard_config", { config });
 export const installedApps = () => invoke<string[]>("installed_apps");
 export const appVersion = () => invoke<string>("app_version");
+export type PermissionItem = { id: string; status: "granted" | "missing" | "manual"; can_open: boolean };
+export const permissions = () => invoke<PermissionItem[]>("permissions");
+export const openPermissionSettings = (id: string) => invoke<null>("open_permission_settings", { id });
 export const autostartEnabled = () => invoke<boolean>("autostart_enabled");
 export const setAutostart = (enabled: boolean) => invoke<null>("set_autostart", { enabled });
 export const onKeyboardError = (fn: (message: string) => void) => listen<string>("keyboard-error", fn);

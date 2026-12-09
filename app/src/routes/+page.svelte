@@ -8,6 +8,7 @@
   import MacrosView from "$lib/MacrosView.svelte";
   import ActionsView from "$lib/ActionsView.svelte";
   import KeyboardView from "$lib/KeyboardView.svelte";
+  import PermissionsCard from "$lib/PermissionsCard.svelte";
   import { installNativeFeel } from "$lib/nativeFeel";
   import "../app.css";
 
@@ -175,6 +176,7 @@
           </label>
           <p class="muted">{t("Ele abre escondido na bandeja e já aplica seus atalhos.")}</p>
         </div>
+        <PermissionsCard />
         <div class="card">
           <h3>{t("Backup do mouse")}</h3>
           <p class="muted">{t("Salva tudo o que está no mouse: perfis, botões e macros.")}</p>
