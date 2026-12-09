@@ -211,6 +211,22 @@ pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
     windows.retain(|(owner, _)| *owner != own);
     let focused =
         attribute(&application(pid).ok_or_else(none)?, "AXFocusedWindow").ok_or_else(none)?;
+    if command == WindowCommand::Fullscreen {
+        // Lê o estado atual e grava o contrário: o mesmo atalho entra e sai.
+        let on = attribute(&focused, "AXFullScreen")
+            .and_then(|v| v.downcast::<CFBoolean>())
+            .is_some_and(bool::from);
+        let value = if on {
+            CFBoolean::false_value()
+        } else {
+            CFBoolean::true_value()
+        };
+        return if set(&focused, "AXFullScreen", value.as_CFTypeRef()) {
+            Ok(())
+        } else {
+            Err(Error::Invalid("esta janela não tem tela cheia".into()))
+        };
+    }
     let current = frame(&focused).ok_or_else(none)?;
     let others: Vec<Rect> = windows.iter().map(|(_, r)| *r).collect();
     let beside = |side| neighbor(current, &others, side).map(|i| windows[i]);

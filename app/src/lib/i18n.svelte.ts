@@ -135,6 +135,7 @@ const en: Record<string, string> = {
   "Aumentar a altura da janela": "Make window taller",
   "Diminuir a altura da janela": "Make window shorter",
   "Maximizar janela": "Maximize window",
+  "Tela cheia (liga e desliga)": "Full screen (on and off)",
   "Centralizar janela": "Center window",
   "Mover janela para a outra tela": "Move window to the other screen",
   "Escolher...": "Choose...",

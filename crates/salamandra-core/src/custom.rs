@@ -58,6 +58,7 @@ pub enum Builtin {
     WindowTaller,
     WindowShorter,
     WindowMaximize,
+    WindowFullscreen,
     WindowCenter,
     WindowNextScreen,
 }
@@ -271,6 +272,7 @@ fn builtin(b: Builtin, os: Os) -> Result<Op, Error> {
         (Builtin::WindowTaller, Os::MacOs) => Op::Window(WindowCommand::Taller),
         (Builtin::WindowShorter, Os::MacOs) => Op::Window(WindowCommand::Shorter),
         (Builtin::WindowMaximize, Os::MacOs) => Op::Window(WindowCommand::Maximize),
+        (Builtin::WindowFullscreen, Os::MacOs) => Op::Window(WindowCommand::Fullscreen),
         (Builtin::WindowCenter, Os::MacOs) => Op::Window(WindowCommand::Center),
         (Builtin::WindowNextScreen, Os::MacOs) => Op::Window(WindowCommand::NextScreen),
         _ => {
@@ -446,6 +448,19 @@ mod tests {
         };
         assert!(plan(&a, Os::MacOs).is_ok());
         assert!(plan(&a, Os::Windows).is_err());
+    }
+
+    #[test]
+    fn fullscreen_toggles_on_macos_only() {
+        let a = CustomAction::Builtin {
+            name: Builtin::WindowFullscreen,
+        };
+        assert_eq!(
+            plan(&a, Os::MacOs).unwrap(),
+            vec![Op::Window(WindowCommand::Fullscreen)]
+        );
+        assert!(plan(&a, Os::Windows).is_err());
+        assert!(plan(&a, Os::Linux).is_err());
     }
 
     #[test]

@@ -147,6 +147,7 @@ export type Builtin =
   | "WindowTaller"
   | "WindowShorter"
   | "WindowMaximize"
+  | "WindowFullscreen"
   | "WindowCenter"
   | "WindowNextScreen";
 
