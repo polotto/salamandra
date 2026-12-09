@@ -187,14 +187,28 @@ fn window_at(pid: i32, at: Rect) -> Option<CFType> {
     let found = list
         .iter()
         .map(|w| unsafe { CFType::wrap_under_get_rule(*w) })
-        .find(|w| frame(w).is_some_and(|f| (f.x - at.x).abs() < 2.0 && (f.y - at.y).abs() < 2.0));
+        .find(|w| {
+            frame(w).is_some_and(|f| {
+                [f.x - at.x, f.y - at.y, f.w - at.w, f.h - at.h]
+                    .iter()
+                    .all(|d| d.abs() < 2.0)
+            })
+        });
     found
 }
 
 pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
     let none = || Error::Invalid("nenhuma janela em foco para organizar".into());
-    let windows = on_screen();
+    let mut windows = on_screen();
     let (pid, _) = *windows.first().ok_or_else(none)?;
+    // Mexer na própria janela fora da thread principal derruba o app.
+    let own = i32::try_from(std::process::id()).unwrap_or_default();
+    if pid == own {
+        return Err(Error::Invalid(
+            "o Salamandra não organiza a própria janela".into(),
+        ));
+    }
+    windows.retain(|(owner, _)| *owner != own);
     let focused =
         attribute(&application(pid).ok_or_else(none)?, "AXFocusedWindow").ok_or_else(none)?;
     let current = frame(&focused).ok_or_else(none)?;
