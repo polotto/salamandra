@@ -165,6 +165,12 @@ impl Keyboard {
         }
     }
 
+    /// Esquece as teclas apertadas: a escuta parou e solturas podem se perder.
+    pub fn release_all(&mut self) {
+        self.hyper_held = false;
+        self.swallowed.clear();
+    }
+
     /// A tecla do Hyper subiu ou desceu.
     pub fn hyper(&mut self, down: bool) {
         self.hyper_held = down && self.config.hyper.enabled;
@@ -195,6 +201,10 @@ impl Keyboard {
                 }
         });
         let Some(binding) = found else {
+            // Soltou o Hyper antes da tecla do atalho: a repetição não vaza.
+            if repeat {
+                return Decision::Swallow;
+            }
             return self.unbound();
         };
         self.swallowed.insert(key.to_string());
@@ -278,6 +288,16 @@ mod tests {
                 "{written}"
             );
         }
+    }
+
+    #[test]
+    fn releasing_hyper_first_does_not_leak_the_repeating_key() {
+        let mut k = keyboard(vec![bind(true, &[], "t", builtin(Builtin::Mute))]);
+        k.hyper(true);
+        assert!(matches!(k.key("t", &[], true, false), Decision::Run(_)));
+        k.hyper(false);
+        assert_eq!(k.key("t", &[], true, true), Decision::Swallow);
+        assert_eq!(k.key("t", &[], false, false), Decision::Swallow);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Janela, bandeja e menu.
 
 use tao::window::Window;
-use tray_icon::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tray_icon::menu::{Menu, MenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 pub struct Tray {
@@ -40,6 +40,8 @@ pub fn app_menu() -> Result<Menu, tray_icon::menu::Error> {
     let menu = Menu::new();
     #[cfg(target_os = "macos")]
     {
+        use tray_icon::menu::{PredefinedMenuItem, Submenu};
+
         let app = Submenu::new("Salamandra", true);
         app.append_items(&[
             &PredefinedMenuItem::hide(None),

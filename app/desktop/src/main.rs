@@ -59,12 +59,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .any(|a| a == "--smoke")
         .then(|| Instant::now() + Duration::from_secs(5));
 
+    #[cfg(target_os = "macos")]
+    let mut layout_read: Option<Instant> = None;
+
     events.run(move |event, _, flow| {
         let tick = Instant::now() + Duration::from_millis(500);
         *flow = ControlFlow::WaitUntil(smoke.map_or(tick, |at| at.min(tick)));
         // O layout só pode ser lido aqui, na thread principal.
         #[cfg(target_os = "macos")]
-        salamandra_service::keyboard_macos::refresh_layout();
+        if layout_read.is_none_or(|at| at.elapsed() >= Duration::from_millis(500)) {
+            layout_read = Some(Instant::now());
+            salamandra_service::keyboard_macos::refresh_layout();
+        }
         if signals::asked_to_quit() {
             *flow = ControlFlow::Exit;
             return;
@@ -188,7 +194,7 @@ fn webview(
             assets::serve(request.uri().path())
         })
         .with_navigation_handler(|target| {
-            target.starts_with("app://localhost") || target.starts_with("http://app.localhost")
+            target.starts_with("app://localhost/") || target.starts_with("http://app.localhost/")
         })
         .with_new_window_req_handler(|target, _| {
             // Links externos abrem no navegador do sistema, nunca dentro do app.

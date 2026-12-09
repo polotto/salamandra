@@ -143,6 +143,9 @@ fn listen(
         );
     }
     run_loop.remove_source(&source, unsafe { kCFRunLoopCommonModes });
+    if let Ok(mut k) = keyboard.lock() {
+        k.release_all();
+    }
     clear_ours(marker)
 }
 

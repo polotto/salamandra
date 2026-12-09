@@ -67,7 +67,7 @@ com Svelte 5 (app).
   todas as funções em C), sobre `hid.exe` e `ldcfg.exe` do instalador oficial.
 - Nada da decompilação é versionado; só os fatos, em `docs/protocol.md`.
 
-## Migração para fora do Tauri (08/12/2026, branch `feat/wry-spike`)
+## Migração para fora do Tauri (08/12/2026, branch `feat/replace-tauri`)
 
 - Feito: `wry` + `tao` em `app/desktop/`, casos de uso em `crates/salamandra-usecases/`,
   Hyper e atalhos de teclado no macOS. Detalhes no `AGENTS.md`.
