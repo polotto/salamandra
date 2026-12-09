@@ -75,3 +75,8 @@ com Svelte 5 (app).
 - Falta validar no Mac de trabalho: Hyper, atalhos, gravação no mouse, diálogos, bandeja.
 - Só fazer merge depois dessa validação.
 - Pendente: `.msi`, `.rpm` e AppImage; menu do macOS traduzido; atalhos de teclado fora do macOS.
+
+## Aba Teclado em janela pequena (2026-12-09)
+- Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).
+- A janela não encolhe abaixo de 900x600; a consulta de contêiner de 460px só vale se a barra lateral mudar.
+- Teste real no teclado e no mouse segue pendente (task I.1).
