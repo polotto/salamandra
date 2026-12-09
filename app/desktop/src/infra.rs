@@ -51,7 +51,10 @@ impl Files for DiskFiles {
         if let Some(parent) = std::path::Path::new(path).parent() {
             std::fs::create_dir_all(parent).map_err(fail)?;
         }
-        std::fs::write(path, text).map_err(fail)
+        // Grava num arquivo ao lado e renomeia, para uma queda no meio não truncar a config.
+        let tmp = format!("{path}.tmp");
+        std::fs::write(&tmp, text).map_err(fail)?;
+        std::fs::rename(&tmp, path).map_err(fail)
     }
 
     fn config_path(&self, name: &str) -> String {
