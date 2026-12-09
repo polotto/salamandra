@@ -112,6 +112,10 @@ The installers are not signed, so the system warns you the first time:
   Settings > Privacy & Security and click "Open Anyway". If macOS says the app
   is damaged, run
   `xattr -dr com.apple.quarantine /Applications/Salamandra.app`.
+  The app is signed with a fixed identifier, so the Accessibility permission
+  survives new builds. After updating from a build older than this fix, remove
+  Salamandra from Privacy & Security > Accessibility with the − button and add it
+  once more.
 - **Linux**: the `.deb` already installs the udev rule.
 
 ### Command line and MCP server

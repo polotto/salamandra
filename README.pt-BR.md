@@ -113,6 +113,10 @@ Os instaladores não são assinados, então o sistema avisa na primeira vez:
   Sistema > Privacidade e Segurança e clique em "Abrir Mesmo Assim". Se o
   macOS disser que o app está danificado, rode
   `xattr -dr com.apple.quarantine /Applications/Salamandra.app`.
+  O app é assinado com identificador fixo, então a permissão de Acessibilidade
+  sobrevive a novos builds. Ao atualizar de um build anterior a esta correção,
+  remova o Salamandra de Privacidade e Segurança > Acessibilidade com o botão − e
+  adicione de novo uma vez.
 - **Linux**: o `.deb` já instala a regra udev.
 
 ### Linha de comando e servidor MCP
