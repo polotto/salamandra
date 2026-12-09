@@ -53,7 +53,9 @@ impl Files for DiskFiles {
         }
         // Grava num arquivo ao lado e renomeia, para uma queda no meio não truncar a config.
         let tmp = format!("{path}.tmp");
-        std::fs::write(&tmp, text).map_err(fail)?;
+        let mut file = std::fs::File::create(&tmp).map_err(fail)?;
+        std::io::Write::write_all(&mut file, text.as_bytes()).map_err(fail)?;
+        file.sync_all().map_err(fail)?;
         std::fs::rename(&tmp, path).map_err(fail)
     }
 
@@ -102,4 +104,23 @@ pub fn installed_apps() -> Vec<String> {
     apps.sort();
     apps.dedup();
     apps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn write_replaces_the_file_and_leaves_no_temp_behind() {
+        let dir = std::env::temp_dir().join(format!("salamandra-write-{}", std::process::id()));
+        let files = DiskFiles {
+            config_dir: dir.clone(),
+        };
+        let path = files.config_path("keyboard.json");
+        files.write(&path, "um").unwrap();
+        files.write(&path, "dois").unwrap();
+        assert_eq!(files.read(&path).unwrap().as_deref(), Some("dois"));
+        assert!(!std::path::Path::new(&format!("{path}.tmp")).exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
 }
