@@ -1,8 +1,9 @@
 // Comportamento de app nativo no app empacotado: sem seleção de texto, sem
 // menu de navegador e sem atalhos de navegador. Campos de texto continuam
-// funcionando normalmente. Fora do Tauri (navegador), nada muda.
+// funcionando normalmente. Fora do app (navegador), nada muda.
 
-const isDesktop = () => "__TAURI_INTERNALS__" in window;
+// `window.ipc` só existe dentro do app: é a ponte de `bridge.ts`.
+const isDesktop = () => "ipc" in window;
 
 const isEditable = (el: EventTarget | null) =>
   el instanceof HTMLElement &&

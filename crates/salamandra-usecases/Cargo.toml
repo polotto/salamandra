@@ -1,0 +1,12 @@
+[package]
+name = "salamandra-usecases"
+description = "Casos de uso do app, sobre interfaces: sem janela, USB ou sistema"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+salamandra-core = { path = "../salamandra-core", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

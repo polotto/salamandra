@@ -47,7 +47,7 @@ Keys of `bindings` are the shortcut names: `Cut`, `Copy`, `Paste`, `SelectAll`,
 | `type` | Fields | What it does |
 | --- | --- | --- |
 | `Keys` | `modifiers` (`Ctrl`, `Shift`, `Alt`, `Cmd`), `key` | Holds the modifiers, taps the key |
-| `Builtin` | `name`: `MissionControl`, `Launchpad` (macOS), `ShowDesktop` | Ready-made action, resolved per system |
+| `Builtin` | `name`: `MissionControl`, `Launchpad` (macOS), `ShowDesktop`, `PlayPause`, `NextTrack`, `PreviousTrack`, `VolumeUp`, `VolumeDown`, `Mute`, `ScrollUp`, `ScrollDown` | Ready-made action, resolved per system |
 | `Hyper` | none | Holds Ctrl+Alt+Shift+Cmd while the button is held |
 | `OpenApp` | `name` | Opens an app (`open -a` on macOS; on Windows and Linux `name` is the program, in the PATH or a full path) |
 | `OpenUrl` | `url` | Opens with the default program |

@@ -35,7 +35,28 @@ pub enum Builtin {
     /// Só macOS.
     Launchpad,
     ShowDesktop,
+    PlayPause,
+    NextTrack,
+    PreviousTrack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    ScrollUp,
+    ScrollDown,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaKey {
+    PlayPause,
+    NextTrack,
+    PreviousTrack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+}
+
+/// Linhas roladas por disparo de rolagem.
+const SCROLL_LINES: i32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -70,12 +91,18 @@ pub enum CustomAction {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CustomActions {
     pub format: String,
     pub version: u32,
     pub bindings: BTreeMap<Shortcut, CustomAction>,
+}
+
+impl Default for CustomActions {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CustomActions {
@@ -113,6 +140,9 @@ pub enum Op {
     Open(String),
     Spawn(Vec<String>),
     Wait(u32),
+    Media(MediaKey),
+    /// Linhas; positivo rola para baixo.
+    Scroll(i32),
 }
 
 /// Teclas do Hyper, na ordem em que são apertadas.
@@ -202,6 +232,14 @@ fn builtin(b: Builtin, os: Os) -> Result<Op, Error> {
         }
         (Builtin::ShowDesktop, Os::MacOs) => keys(&[], HostKey::F(11)),
         (Builtin::ShowDesktop, _) => keys(&[HostKey::Meta], HostKey::Char('d')),
+        (Builtin::PlayPause, _) => Op::Media(MediaKey::PlayPause),
+        (Builtin::NextTrack, _) => Op::Media(MediaKey::NextTrack),
+        (Builtin::PreviousTrack, _) => Op::Media(MediaKey::PreviousTrack),
+        (Builtin::VolumeUp, _) => Op::Media(MediaKey::VolumeUp),
+        (Builtin::VolumeDown, _) => Op::Media(MediaKey::VolumeDown),
+        (Builtin::Mute, _) => Op::Media(MediaKey::Mute),
+        (Builtin::ScrollUp, _) => Op::Scroll(-SCROLL_LINES),
+        (Builtin::ScrollDown, _) => Op::Scroll(SCROLL_LINES),
     })
 }
 

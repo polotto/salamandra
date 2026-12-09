@@ -31,14 +31,20 @@ console.log(`i18n ok: ${used.size} textos`);
 
 // A bandeja é nativa: o front manda os textos traduzidos e o comando precisa existir no backend.
 const page = readFileSync("src/routes/+page.svelte", "utf8");
-const backend = readFileSync("src-tauri/src/lib.rs", "utf8");
+const backend = readFileSync("desktop/src/main.rs", "utf8");
 const tray = ["Abrir Salamandra", "Sair"];
 if (!tray.every((k) => page.includes(`t("${k}")`) && have.has(k)) || !/setTrayText\(/.test(page)) {
   console.error("a página precisa mandar os textos da bandeja traduzidos (setTrayText)");
   process.exit(1);
 }
-if (!/generate_handler!\[[^\]]*set_tray_text/.test(backend)) {
+if (!backend.includes('"set_tray_text"')) {
   console.error("o comando set_tray_text não está registrado no backend");
   process.exit(1);
 }
 console.log("bandeja ok");
+
+// O comportamento de app nativo depende de detectar a ponte do programa.
+if (!readFileSync("src/lib/nativeFeel.ts", "utf8").includes('"ipc" in window')) {
+  console.error("nativeFeel.ts precisa detectar o app por window.ipc");
+  process.exit(1);
+}

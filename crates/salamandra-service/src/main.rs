@@ -4,14 +4,13 @@ use std::sync::atomic::AtomicBool;
 
 fn main() {
     let stop = AtomicBool::new(false);
+    #[cfg(target_os = "macos")]
+    salamandra_service::keyboard_macos::refresh_layout();
     // `SALAMANDRA_ACTIONS` aponta para o custom-actions.json (ver docs/custom-actions.md).
+    let mut actions = None;
     if let Ok(path) = std::env::var("SALAMANDRA_ACTIONS") {
         match salamandra_service::load_custom_actions(std::path::Path::new(&path)) {
-            Ok(actions) => {
-                if let Err(e) = salamandra_service::set_custom_actions(actions) {
-                    eprintln!("erro: {e}");
-                }
-            }
+            Ok(loaded) => actions = loaded,
             Err(e) => eprintln!("erro: {e}"),
         }
     }
@@ -19,6 +18,7 @@ fn main() {
     salamandra_service::run(
         &stop,
         || None,
+        &|shortcut| salamandra_service::custom_for(actions.as_ref(), shortcut),
         |event| println!("{event:?}"),
         |error| eprintln!("erro: {error}"),
     );

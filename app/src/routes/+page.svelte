@@ -2,11 +2,12 @@
   import { onMount } from "svelte";
   import { app } from "$lib/state.svelte";
   import * as api from "$lib/api";
-  import { onDeviceEvent, onServiceError, setTrayText } from "$lib/api";
+  import { onDeviceEvent, onKeyboardError, onServiceError, setTrayText } from "$lib/api";
   import { i18n, t } from "$lib/i18n.svelte";
   import ProfileEditor from "$lib/ProfileEditor.svelte";
   import MacrosView from "$lib/MacrosView.svelte";
   import ActionsView from "$lib/ActionsView.svelte";
+  import KeyboardView from "$lib/KeyboardView.svelte";
   import { installNativeFeel } from "$lib/nativeFeel";
   import "../app.css";
 
@@ -16,7 +17,7 @@
     // Quem liga um segundo mouse com o app aberto vê o seletor ao voltar para a janela.
     const refreshMice = () => api.connectedMice().then((m) => (app.mice = m)).catch(() => {});
     window.addEventListener("focus", refreshMice);
-    const unlisten = [onDeviceEvent((e) => app.onDeviceEvent(e)), onServiceError((m) => (app.error = m))];
+    const unlisten = [onDeviceEvent((e) => app.onDeviceEvent(e)), onServiceError((m) => (app.error = m)), onKeyboardError((m) => (app.serviceError = m || null))];
     return () => {
       window.removeEventListener("focus", refreshMice);
       unlisten.forEach((u) => u.then((f) => f()));
@@ -31,9 +32,8 @@
     });
   });
 
-  import { getVersion } from "@tauri-apps/api/app";
   let version = $state("");
-  getVersion().then((v) => (version = v));
+  api.appVersion().then((v) => (version = v));
 
   const pending = $derived(app.macroDirty || app.edited.some((_, p) => app.isDirty(p)));
   const rgb = (c: [number, number, number]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -79,6 +79,9 @@
     <button class="item" class:selected={app.page.kind === "actions"} onclick={() => (app.page = { kind: "actions" })}>
       {t("Ações")}
     </button>
+    <button class="item" class:selected={app.page.kind === "keyboard"} onclick={() => (app.page = { kind: "keyboard" })}>
+      {t("Teclado")}
+    </button>
     <button class="item" class:selected={app.page.kind === "about"} onclick={() => (app.page = { kind: "about" })}>
       {t("Sobre")}
     </button>
@@ -97,7 +100,7 @@
         <a href="https://github.com/polotto/salamandra/issues/new?template=model-test.yml" target="_blank" rel="noreferrer">{t("Relatar teste")}</a>
       </div>
     {/if}
-    {#if !app.connected}
+    {#if !app.connected && (app.page.kind === "profile" || app.page.kind === "macros")}
       <div class="empty">
         <h2>{t("Mouse não encontrado")}</h2>
         <p>{t("Conecte um mouse Redragon suportado por USB.")}</p>
@@ -133,6 +136,9 @@
     {:else if app.page.kind === "actions"}
       <header class="page-header"><h1>{t("Ações")}</h1></header>
       <ActionsView />
+    {:else if app.page.kind === "keyboard"}
+      <header class="page-header"><h1>{t("Teclado")}</h1></header>
+      <KeyboardView serviceError={app.serviceError} />
     {:else}
       <header class="page-header"><h1>{t("Sobre")}</h1></header>
       <div class="about">

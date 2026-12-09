@@ -100,11 +100,9 @@ download:
 
 | System | File |
 | --- | --- |
-| Windows | `Salamandra_x.y.z_x64-setup.exe` or `Salamandra_x.y.z_x64_en-US.msi` |
-| macOS (Intel and Apple Silicon) | `Salamandra_x.y.z_universal.dmg` |
-| Linux (Debian, Ubuntu) | `Salamandra_x.y.z_amd64.deb` |
-| Linux (Fedora, openSUSE) | `Salamandra-x.y.z-1.x86_64.rpm` |
-| Linux (others) | `Salamandra_x.y.z_amd64.AppImage` |
+| Windows | `salamandra-vx.y.z-windows-x86_64.zip` |
+| macOS (Intel and Apple Silicon) | `salamandra-vx.y.z-macos-universal.dmg` |
+| Linux (Debian, Ubuntu) | `salamandra_x.y.z_amd64.deb` |
 
 The installers are not signed, so the system warns you the first time:
 
@@ -113,8 +111,7 @@ The installers are not signed, so the system warns you the first time:
   Settings > Privacy & Security and click "Open Anyway". If macOS says the app
   is damaged, run
   `xattr -dr com.apple.quarantine /Applications/Salamandra.app`.
-- **Linux**: the `.deb` and `.rpm` already install the udev rule. With the
-  AppImage, install the rule by hand (see below) and make the file executable.
+- **Linux**: the `.deb` already installs the udev rule.
 
 ### Command line and MCP server
 
@@ -149,10 +146,17 @@ a folder of your choice and add it to the `Path` variable.
 Everything is in `salamandra --help`. The MCP server is registered in
 [MCP server](#mcp-server).
 
+### Keyboard (macOS)
+
+The **Keyboard** tab turns Caps Lock, Right Command or Right Option into a Hyper
+key and binds shortcuts to opening apps, keys, media, volume and scrolling.
+Allow Salamandra in System Settings > Privacy & Security > Accessibility and
+reopen the app. Quit other keyboard remappers. No keystroke is stored. Letters follow the active keyboard layout.
+
 ## How to build
 
 You need stable [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 22
-or newer. On Linux, also the Tauri and hidapi libraries:
+or newer. On Linux, also the WebKitGTK and hidapi libraries:
 
 ```sh
 sudo apt-get install libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
@@ -161,13 +165,11 @@ sudo apt-get install libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-
 App:
 
 ```sh
-cd app
-npm install
-npm run tauri dev                  # to try it
-npm run tauri build                # installer for your system
+./run.sh dev                       # to try it
+./run.sh build                     # release binary (on macOS, the .app)
 ```
 
-Command line and MCP server, with no Tauri, Node.js, WebKit or libxdo (on
+Command line and MCP server, with no window, Node.js, WebKit or libxdo (on
 Linux only `libudev-dev`), built from the repo:
 
 ```sh
@@ -206,7 +208,7 @@ leave a profile without a left click. Make a `mouse_backup` first.
 
 ### Linux: mouse access without root
 
-Only for the AppImage, the CLI archive or a local build (the `.deb` and `.rpm` already do this). From a clone, copy the file; otherwise download it:
+Only for the CLI archive or a local build (the `.deb` already does this). From a clone, copy the file; otherwise download it:
 
 ```sh
 # from a clone:

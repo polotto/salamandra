@@ -1,7 +1,7 @@
 name: Release
 
 # Gera os instaladores dos três sistemas e anexa numa Release em rascunho. Depois
-# anexa o CLI e o servidor MCP (sem Tauri) na mesma Release.
+# anexa o CLI e o servidor MCP na mesma Release.
 # Dispara com tag vX.Y.Z, ou à mão (workflow_dispatch) escolhendo a tag como ref.
 
 on:
@@ -17,19 +17,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Um só job cria o rascunho: rascunho não reserva a tag.
+  draft:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" > /dev/null 2>&1 \
+            || gh release create "${{ github.ref_name }}" --draft --prerelease \
+                 --title "Salamandra ${{ github.ref_name }}" \
+                 --notes "Veja as instruções de instalação no README." \
+                 --repo "${{ github.repository }}"
+
   build:
+    needs: draft
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-latest
-            args: --target universal-apple-darwin --bundles dmg
-          # Fixo em 24.04: ubuntu-latest vira 26 em 19/10/2026 e as libs do Tauri mudam.
-          - os: ubuntu-24.04
-            args: --bundles deb,rpm,appimage
-          - os: windows-latest
-            args: --bundles msi,nsis
+        os: [macos-latest, ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +47,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+          sudo apt-get install -y libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -51,24 +61,40 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Front dependencies
+      - name: Front
         working-directory: app
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Package
+        run: |
+          mkdir -p dist
+          name="salamandra-${{ github.ref_name }}"
+          if [ "$RUNNER_OS" = macOS ]; then
+            for target in aarch64-apple-darwin x86_64-apple-darwin; do
+              cargo build --release --locked --target "$target" -p salamandra-app
+            done
+            lipo -create -output target/salamandra-app \
+              target/aarch64-apple-darwin/release/salamandra-app target/x86_64-apple-darwin/release/salamandra-app
+            packaging/macos/bundle.sh target/salamandra-app target/bundle
+            hdiutil create -volname Salamandra -srcfolder target/bundle -ov -format UDZO "dist/$name-macos-universal.dmg"
+          elif [ "$RUNNER_OS" = Linux ]; then
+            cargo build --release --locked -p salamandra-app
+            packaging/linux/bundle-deb.sh target/release/salamandra-app dist
+          else
+            cargo build --release --locked -p salamandra-app
+            cp target/release/salamandra-app.exe LICENSE dist/
+            (cd dist && 7z a "$name-windows-x86_64.zip" salamandra-app.exe LICENSE > /dev/null && rm salamandra-app.exe LICENSE)
+          fi
+
+      - name: Attach to the release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: app
-          tagName: ${{ github.ref_name }}
-          releaseName: Salamandra ${{ github.ref_name }}
-          releaseBody: Veja as instruções de instalação no README.
-          releaseDraft: true
-          prerelease: true
-          args: ${{ matrix.args }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" dist/* --clobber --repo "${{ github.repository }}"
 
   # Roda depois do `build`, quando o rascunho da Release já existe, para não
-  # disputar com o tauri-action a criação dele.
+  # disputar a criação dele.
   cli:
     needs: build
     strategy:

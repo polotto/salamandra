@@ -29,7 +29,7 @@ cargo clippy --workspace --all-targets -- -D warnings    # lint
 cargo fmt --all                                          # formatação
 cd app && npm install && npm run check                   # front
 node app/scripts/check-i18n.mjs                          # textos sem tradução
-cd app && npm run tauri dev                              # app
+./run.sh dev                                             # app
 ```
 
 O CI roda tudo isso em Windows, Linux e macOS a cada push e pull request.
@@ -42,7 +42,9 @@ O CI roda tudo isso em Windows, Linux e macOS a cada push e pull request.
 | `crates/salamandra-hid` | transporte USB HID por `hidapi` |
 | `crates/salamandra-service` | serviço que escuta o mouse e executa os atalhos no PC |
 | `crates/salamandra-cli` | linha de comando `salamandra` |
-| `app` | app Tauri 2 com Svelte 5 |
+| `crates/salamandra-usecases` | casos de uso do app, sobre interfaces |
+| `app` | telas em Svelte 5 |
+| `app/desktop` | janela (`wry` + `tao`), bandeja e diálogos |
 | `docs/protocol.pt-BR.md` | protocolo do M901-1, cada campo com a origem |
 | `docs/official-features.pt-BR.md` | funções do software oficial e situação de cada uma |
 

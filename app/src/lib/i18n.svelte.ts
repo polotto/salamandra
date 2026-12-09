@@ -188,6 +188,22 @@ const en: Record<string, string> = {
   "Ações salvas": "Actions saved",
   "Alterações não salvas": "Unsaved changes",
   "Descartar ações": "Discard actions",
+  "Teclado": "Keyboard",
+  "Tocar ou pausar": "Play or pause",
+  "Aumentar volume": "Volume up",
+  "Diminuir volume": "Volume down",
+  "Command direito": "Right Command",
+  "Option direito": "Right Option",
+  "Caps Lock": "Caps Lock",
+  "Atalhos do teclado salvos": "Keyboard shortcuts saved",
+  "Os atalhos do teclado funcionam só no macOS por enquanto.": "Keyboard shortcuts only work on macOS for now.",
+  "Usar uma tecla como Hyper": "Use a key as Hyper",
+  "Tecla do Hyper": "Hyper key",
+  "segura:": "holds:",
+  "Ação": "Action",
+  "Remover": "Remove",
+  "Adicionar atalho": "Add shortcut",
+  "Salvar atalhos": "Save shortcuts",
 };
 
 class I18n {

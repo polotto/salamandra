@@ -1,6 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { ConnectedMouse, CustomActions, DeviceEvent, MacroEvent, Profile, Snapshot } from "./types";
+import { invoke, listen, type Unlisten } from "./bridge";
+import type { ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
 
 export const connect = (model?: string) => invoke<Snapshot>("connect", { model });
 export const connectedMice = () => invoke<ConnectedMouse[]>("connected_mice");
@@ -21,8 +20,13 @@ export const factoryDefaults = (index: number) => invoke<Profile>("factory_defau
 export const backup = (path: string) => invoke<void>("backup", { path });
 export const restore = (path: string) => invoke<Snapshot>("restore", { path });
 
-export const onDeviceEvent = (f: (e: DeviceEvent) => void): Promise<UnlistenFn> =>
-  listen<DeviceEvent>("device-event", (e) => f(e.payload));
-export const onServiceError = (f: (msg: string) => void): Promise<UnlistenFn> =>
-  listen<string>("service-error", (e) => f(e.payload));
+export const onDeviceEvent = (f: (e: DeviceEvent) => void): Promise<Unlisten> =>
+  listen<DeviceEvent>("device-event", f);
+export const onServiceError = (f: (msg: string) => void): Promise<Unlisten> =>
+  listen<string>("service-error", f);
 export const setTrayText = (open: string, quit: string) => invoke<void>("set_tray_text", { open, quit });
+export const keyboardConfig = () => invoke<{ config: KeyboardConfig; load_error: string | null }>("keyboard_config");
+export const setKeyboardConfig = (config: KeyboardConfig) => invoke<void>("set_keyboard_config", { config });
+export const installedApps = () => invoke<string[]>("installed_apps");
+export const appVersion = () => invoke<string>("app_version");
+export const onKeyboardError = (fn: (message: string) => void) => listen<string>("keyboard-error", fn);
