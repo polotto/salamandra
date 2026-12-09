@@ -115,7 +115,8 @@ The installers are not signed, so the system warns you the first time:
   The app is signed with a fixed identifier, so the Accessibility permission
   survives new builds. After updating from a build older than this fix, remove
   Salamandra from Privacy & Security > Accessibility with the − button and add it
-  once more.
+  once more. The same applies once to the move from `com.polotto.salamandra` to
+  `dev.polotto.salamandra`; your saved settings are carried over by the app.
 - **Linux**: the `.deb` already installs the udev rule.
 
 ### Command line and MCP server

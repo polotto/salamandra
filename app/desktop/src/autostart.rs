@@ -64,7 +64,7 @@ fn launch_agent(exe: &Path) -> String {
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
 <plist version=\"1.0\">\n\
 <dict>\n\
-  <key>Label</key><string>io.github.salamandra</string>\n\
+  <key>Label</key><string>dev.polotto.salamandra</string>\n\
   <key>ProgramArguments</key>\n\
   <array><string>{exe}</string><string>{HIDDEN_FLAG}</string></array>\n\
   <key>RunAtLoad</key><true/>\n\
@@ -89,17 +89,26 @@ fn desktop_entry(exe: &Path) -> String {
 mod imp {
     use super::*;
 
+    fn agents(file: &str) -> PathBuf {
+        home().join("Library/LaunchAgents").join(file)
+    }
     fn path() -> PathBuf {
-        home().join("Library/LaunchAgents/io.github.salamandra.plist")
+        agents("dev.polotto.salamandra.plist")
+    }
+    /// Nome do arquivo antes da troca de domínio.
+    fn legacy() -> PathBuf {
+        agents("io.github.salamandra.plist")
     }
     pub fn is_enabled() -> bool {
-        path().exists()
+        path().exists() || legacy().exists()
     }
     pub fn enable(exe: &Path) -> Result<(), Error> {
-        write_file(&path(), &launch_agent(exe))
+        write_file(&path(), &launch_agent(exe))?;
+        remove_file(&legacy())
     }
     pub fn disable() -> Result<(), Error> {
-        remove_file(&path())
+        remove_file(&path())?;
+        remove_file(&legacy())
     }
 }
 
@@ -188,6 +197,7 @@ mod tests {
         assert!(text.contains("<string>/Apps/A&amp;B &lt;1&gt;/Salamandra</string>"));
         assert!(text.contains("<string>--hidden</string>"));
         assert!(text.contains("<key>RunAtLoad</key><true/>"));
+        assert!(text.contains("<string>dev.polotto.salamandra</string>"));
     }
 
     #[test]

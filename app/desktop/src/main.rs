@@ -40,6 +40,7 @@ enum UserEvent {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     signals::install();
+    infra::migrate_config_dir();
     let backend = Arc::new(Backend::new(HidGateway, DiskFiles::new()));
     let events = EventLoopBuilder::<UserEvent>::with_user_event().build();
     forward_menu_events(events.create_proxy());

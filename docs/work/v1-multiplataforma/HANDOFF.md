@@ -80,7 +80,7 @@ com Svelte 5 (app).
 - Janelas estilo Omarchy em H J K L (`Hyper+H/J/K/L` foco, com `Shift` move), `Hyper+F` maximiza e `Hyper+Shift+F` liga e desliga a tela cheia.
 - Iniciar com o sistema (aba Sobre): LaunchAgent, `.desktop` e chave `Run`; abre escondido com `--hidden`.
 - Card "Permissões e ações suas" na aba Sobre (Acessibilidade no macOS, regra udev e X11 no Linux).
-- `bundle.sh` assina com requisito fixo (`identifier "com.polotto.salamandra"`): a permissão de Acessibilidade sobrevive a novos builds. Uma vez, remover e adicionar o app na lista.
+- `bundle.sh` assina com requisito fixo (`identifier "dev.polotto.salamandra"`): a permissão de Acessibilidade sobrevive a novos builds. Uma vez, remover e adicionar o app na lista.
 - Gravação de configuração atômica (`.tmp` + `rename`).
 - Teste no mouse físico feito pelo dono (Redragon Perdition): funcionou. Cores do card de permissões ajustadas ao tema escuro.
 - Pendente: teste em Windows e Linux reais (task I.2).
