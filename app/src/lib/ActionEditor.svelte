@@ -49,6 +49,7 @@
     ["WindowTaller", "Aumentar a altura da janela"],
     ["WindowShorter", "Diminuir a altura da janela"],
     ["WindowMaximize", "Maximizar janela"],
+    ["WindowFullscreen", "Tela cheia (liga e desliga)"],
     ["WindowCenter", "Centralizar janela"],
     ["WindowNextScreen", "Mover janela para a outra tela"],
     ["MissionControl", "Mission Control"],

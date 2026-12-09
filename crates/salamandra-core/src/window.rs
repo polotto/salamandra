@@ -20,6 +20,8 @@ pub enum WindowCommand {
     Taller,
     Shorter,
     Maximize,
+    /// Liga ou desliga a tela cheia do macOS (a janela ganha o próprio Space).
+    Fullscreen,
     Center,
     NextScreen,
 }
@@ -113,7 +115,7 @@ pub fn place(command: WindowCommand, window: Rect, screens: &[Rect]) -> Option<R
         }
     };
     Some(match command {
-        WindowCommand::Focus(_) => return None,
+        WindowCommand::Focus(_) | WindowCommand::Fullscreen => return None,
         WindowCommand::Move(side) => screen.half(side),
         WindowCommand::Wider => resize(STEP, 0.0),
         WindowCommand::Narrower => resize(-STEP, 0.0),
@@ -166,6 +168,8 @@ mod tests {
             rect(500.0, 25.0, 500.0, 775.0)
         );
         assert_eq!(at(WindowCommand::Maximize), screens[0]);
+        // Tela cheia é do sistema, não uma conta de retângulo.
+        assert_eq!(place(WindowCommand::Fullscreen, window, &screens), None);
         assert_eq!(at(WindowCommand::Wider).w, 450.0);
         let full = place(WindowCommand::Wider, screens[0], &screens).unwrap();
         assert_eq!(full, screens[0]);

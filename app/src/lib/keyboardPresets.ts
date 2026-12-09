@@ -40,6 +40,7 @@ export const presets: Preset[] = [
       hyper("=", builtin("WindowTaller"), ["Shift"]),
       hyper("-", builtin("WindowShorter"), ["Shift"]),
       hyper("f", builtin("WindowMaximize")),
+      hyper("f", builtin("WindowFullscreen"), ["Shift"]),
       hyper("l", builtin("WindowNextScreen"), ["Shift", "Alt"]),
     ],
   },
