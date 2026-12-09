@@ -2,7 +2,7 @@
 
 Contexto: um protótipo em Swift (fora deste repo) já cobria LED,
 DPI, polling, perfil ativo, botões, macros, backup e restore, testado no mouse.
-Esta versão porta para Rust + Tauri e completa o que falta.
+Esta versão porta para Rust + wry/tao e completa o que falta.
 
 ## Trilha 0: contrato
 - [x] T0.1 matriz das funções oficiais em `docs/official-features.md`, cada uma
@@ -33,7 +33,7 @@ Esta versão porta para Rust + Tauri e completa o que falta.
 - [ ] B.2 o mesmo no macOS
 - [ ] B.3 o mesmo no Linux (GNOME/KDE por `gsettings`/`kwriteconfig`; o resto avisa)
 
-## Trilha C: app Tauri (depende de A.4)
+## Trilha C: app (wry + tao) (depende de A.4)
 - [x] C.1 esqueleto wry + tao (trocou o Tauri), lista de perfis, conexão, avisos do mouse na tela
 - [x] C.2 telas: Geral (polling, rolagem), DPI (link XY), Luz (gravação conferida no mouse pelo app); ajustes do SO ficam na Trilha B
 - [x] C.3 botões com todas as funções e configurações de tiro rápido, com o aviso do clique esquerdo
@@ -56,7 +56,7 @@ Esta versão porta para Rust + Tauri e completa o que falta.
   funções), `CONTRIBUTING.md`, modelos de issue e PR, regra udev do Linux
 
 ## Integração
-- [ ] I.1 teste no mouse real no macOS (com o usuário)
+- [ ] I.1 teste no mouse real no macOS (com o usuário; atalhos, Hyper e janelas já validados no Mac 2 em 09/12/2026, falta o mouse físico)
 - [ ] I.2 teste no Windows e no Linux (com o usuário, quando tiver máquina)
 
 ## Fora do escopo

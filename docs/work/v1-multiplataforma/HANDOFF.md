@@ -1,10 +1,10 @@
 # Handoff: v1-multiplataforma
 
-Atualizado em: 11/10/2026
+Atualizado em: 09/12/2026
 
 ## Objetivo
 Salamandra v1: 100% das funções do software oficial do M901-1 (só Windows),
-rodando em Windows, Linux e macOS. Rust (núcleo, HID, serviço, CLI) + Tauri 2
+rodando em Windows, Linux e macOS. Rust (núcleo, HID, serviço, CLI) + wry/tao
 com Svelte 5 (app).
 
 ## Estado atual
@@ -16,8 +16,8 @@ com Svelte 5 (app).
   atalho "copiar" pelo serviço, gravação de macro pelo app com tempo real,
   gravação de perfil pelo app, app empacotado (`Salamandra.app`, 4,4 MB)
 - CI verde em Windows, Linux e macOS
-- release: `release.yml` gera `.dmg` universal, `.msi`/`.exe`, `.deb`/`.rpm`
-  (com regra udev) e AppImage numa Release em rascunho a cada tag `v*`.
+- release: `release.yml` gera `.zip` (Windows), `.dmg` universal e `.deb`
+  (com regra udev) numa Release em rascunho a cada tag `v*`.
   Sem assinatura: macOS com assinatura ad-hoc, README explica o aviso.
 - falta: C.7 (arquitetura do front), Trilha B (ajustes do sistema
   operacional), I.2 (teste com mouse em Windows e Linux)
@@ -40,8 +40,8 @@ com Svelte 5 (app).
 ## Próximos passos
 1. Trilha B: velocidade do ponteiro, aceleração e duplo clique por sistema.
 2. C.7: trocar os singletons do front por instâncias injetadas.
-3. Nova versão: subir a versão em `Cargo.toml`, `app/package.json` e
-   `tauri.conf.json`, criar a tag `vX.Y.Z`, conferir o rascunho e publicar.
+3. Nova versão: subir a versão em `Cargo.toml` e `app/package.json`,
+   criar a tag `vX.Y.Z`, conferir o rascunho e publicar.
 
 ## Bloqueios e dúvidas em aberto
 - Mídia "player" do oficial ainda sem código mapeado.
@@ -52,13 +52,13 @@ com Svelte 5 (app).
 ## Como verificar
 - `verify .` (testes Rust, clippy, fmt, `svelte-check`, checagem de i18n)
 - com o mouse: `cargo run -p salamandra-cli -- show`
-- app: `cd app && npm run tauri dev`; release: `npm run tauri build -- --bundles app`
+- app: `./run.sh dev`; release: `./run.sh build`; instalar no macOS: `./run.sh install`
 
 ## Arquivos principais
 - `docs/protocol.md`, `docs/official-features.md`
 - `crates/salamandra-core/src/`: protocolo, modelos, eventos, `Mouse`
 - `crates/salamandra-hid`, `crates/salamandra-service`, `crates/salamandra-cli`
-- `app/src-tauri/src/lib.rs`: comandos Tauri, bandeja, serviço
+- `app/desktop/src/`: janela wry + tao, comandos, bandeja, serviço
 - `app/src/lib/`: `state.svelte.ts`, `ProfileEditor.svelte`,
   `ButtonsTab.svelte`, `MacrosView.svelte`, `i18n.svelte.ts`, `nativeFeel.ts`
 
@@ -67,14 +67,22 @@ com Svelte 5 (app).
   todas as funções em C), sobre `hid.exe` e `ldcfg.exe` do instalador oficial.
 - Nada da decompilação é versionado; só os fatos, em `docs/protocol.md`.
 
-## Migração para fora do Tauri (08/12/2026, branch `feat/replace-tauri`)
+## Migração para fora do Tauri (concluída em 09/12/2026, PR 24)
 
 - Feito: `wry` + `tao` em `app/desktop/`, casos de uso em `crates/salamandra-usecases/`,
   Hyper e atalhos de teclado no macOS. Detalhes no `AGENTS.md`.
-- Comandos atuais: `./run.sh dev` e `./run.sh build`. As menções a `tauri` acima são históricas.
-- Falta validar no Mac de trabalho: Hyper, atalhos, gravação no mouse, diálogos, bandeja.
-- Só fazer merge depois dessa validação.
+- Validado no Mac de trabalho pelo dono (Hyper, atalhos, janelas, seletores).
+- Comandos atuais: `./run.sh dev`, `./run.sh build` e `./run.sh install` (macOS, instala em `~/Applications`).
 - Pendente: `.msi`, `.rpm` e AppImage; menu do macOS traduzido; atalhos de teclado fora do macOS.
+
+## Entregas de 09/12/2026 (PRs 24 a 29)
+- Seletores iguais em todo o app (tecla, app, modificadores) e aba Teclado compacta, com atalhos prontos.
+- Janelas estilo Omarchy em H J K L (`Hyper+H/J/K/L` foco, com `Shift` move), `Hyper+F` maximiza e `Hyper+Shift+F` liga e desliga a tela cheia.
+- Iniciar com o sistema (aba Sobre): LaunchAgent, `.desktop` e chave `Run`; abre escondido com `--hidden`.
+- Card "Permissões e ações suas" na aba Sobre (Acessibilidade no macOS, regra udev e X11 no Linux).
+- `bundle.sh` assina com requisito fixo (`identifier "com.polotto.salamandra"`): a permissão de Acessibilidade sobrevive a novos builds. Uma vez, remover e adicionar o app na lista.
+- Gravação de configuração atômica (`.tmp` + `rename`).
+- Pendente: cores do card de permissões no tema escuro; teste em Windows e Linux reais (task I.2).
 
 ## Aba Teclado em janela pequena (2026-12-09)
 - Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).
