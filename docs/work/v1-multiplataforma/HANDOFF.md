@@ -82,7 +82,8 @@ com Svelte 5 (app).
 - Card "Permissões e ações suas" na aba Sobre (Acessibilidade no macOS, regra udev e X11 no Linux).
 - `bundle.sh` assina com requisito fixo (`identifier "com.polotto.salamandra"`): a permissão de Acessibilidade sobrevive a novos builds. Uma vez, remover e adicionar o app na lista.
 - Gravação de configuração atômica (`.tmp` + `rename`).
-- Pendente: cores do card de permissões no tema escuro; teste em Windows e Linux reais (task I.2).
+- Teste no mouse físico feito pelo dono (Redragon Perdition): funcionou. Cores do card de permissões ajustadas ao tema escuro.
+- Pendente: teste em Windows e Linux reais (task I.2).
 
 ## Aba Teclado em janela pequena (2026-12-09)
 - Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).

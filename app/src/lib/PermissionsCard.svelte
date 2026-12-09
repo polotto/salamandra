@@ -116,11 +116,13 @@
     text-align: center;
   }
   .state.granted {
-    background: #e3f4e6;
-    color: #1d6b2d;
+    background: color-mix(in srgb, var(--ok) 16%, transparent);
+    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+    color: var(--ok);
   }
   .state.missing {
-    background: #fde8e6;
-    color: #a3281c;
+    background: color-mix(in srgb, var(--error) 16%, transparent);
+    border-color: color-mix(in srgb, var(--error) 45%, transparent);
+    color: var(--error);
   }
 </style>
