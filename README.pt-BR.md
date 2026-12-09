@@ -169,6 +169,7 @@ App:
 ```sh
 ./run.sh dev                       # para testar
 ./run.sh build                     # binário de release (no macOS, o .app)
+./run.sh install                   # macOS: build e instala em ~/Applications
 ```
 
 Linha de comando e servidor MCP, sem janela, Node.js, WebKit nem libxdo (no

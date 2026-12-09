@@ -168,6 +168,7 @@ App:
 ```sh
 ./run.sh dev                       # to try it
 ./run.sh build                     # release binary (on macOS, the .app)
+./run.sh install                   # macOS: build and install into ~/Applications
 ```
 
 Command line and MCP server, with no window, Node.js, WebKit or libxdo (on
