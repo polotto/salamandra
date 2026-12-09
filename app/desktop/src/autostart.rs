@@ -128,7 +128,13 @@ mod imp {
     const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
     fn reg(args: &[&str]) -> Result<std::process::Output, Error> {
-        Command::new("reg").args(args).output().map_err(io)
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: sem piscar uma janela de console.
+        Command::new("reg")
+            .creation_flags(0x0800_0000)
+            .args(args)
+            .output()
+            .map_err(io)
     }
     pub fn is_enabled() -> bool {
         reg(&["query", KEY, "/v", NAME]).is_ok_and(|o| o.status.success())

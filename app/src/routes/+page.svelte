@@ -167,7 +167,7 @@
         </div>
         <div class="card">
           <h3>{t("Iniciar com o sistema")}</h3>
-          <label class="inline">
+          <label class="autostart">
             <input type="checkbox" checked={autostart} onchange={(e) => toggleAutostart(e.currentTarget.checked)} />
             {t("Abrir o Salamandra ao entrar no sistema")}
           </label>
@@ -194,3 +194,11 @@
     {/if}
   </main>
 </div>
+
+<style>
+  .autostart {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>
