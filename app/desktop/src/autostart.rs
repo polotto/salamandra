@@ -2,7 +2,9 @@
 //! macOS usa um LaunchAgent, Linux um `.desktop` em `autostart` e Windows a chave
 //! `Run` do usuário. O app abre escondido na bandeja (`--hidden`).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use salamandra_core::Error;
 
