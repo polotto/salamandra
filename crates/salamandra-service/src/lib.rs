@@ -7,30 +7,17 @@
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::RwLock;
 use std::thread::sleep;
 use std::time::Duration;
 
-use enigo::{Direction, Enigo, Key, Keyboard, Settings};
-use salamandra_core::custom::{self, CustomActions, Op};
+use enigo::{Axis, Direction, Enigo, Key, Keyboard, Mouse as _, Settings};
+use salamandra_core::custom::{self, CustomActions, MediaKey, Op};
 use salamandra_core::events::{host_action, parse_event, DeviceEvent, HostAction, HostKey, Os};
 use salamandra_core::{Error, Shortcut};
 use salamandra_hid::HidTransport;
 
-/// Ações customizadas em uso. O app troca ao gravar; o serviço lê a cada atalho.
-static CUSTOM: RwLock<Option<CustomActions>> = RwLock::new(None);
-
-/// Troca as ações customizadas (`None` volta aos atalhos embutidos). Recusa
-/// ação que não roda neste sistema, sem mexer nas atuais.
-pub fn set_custom_actions(actions: Option<CustomActions>) -> Result<(), Error> {
-    if let Some(a) = &actions {
-        a.validate(Os::current())?;
-    }
-    if let Ok(mut guard) = CUSTOM.write() {
-        *guard = actions;
-    }
-    Ok(())
-}
+/// Quem fornece as operações customizadas de um atalho (`None`: usa a embutida).
+pub type Bindings<'a> = &'a dyn Fn(Shortcut) -> Option<Vec<Op>>;
 
 /// Lê e valida `custom-actions.json`. Arquivo ausente não é erro: `Ok(None)`.
 pub fn load_custom_actions(path: &Path) -> Result<Option<CustomActions>, Error> {
@@ -45,9 +32,9 @@ pub fn load_custom_actions(path: &Path) -> Result<Option<CustomActions>, Error> 
     Ok(Some(actions))
 }
 
-fn custom_for(shortcut: Shortcut) -> Option<Vec<Op>> {
-    let guard = CUSTOM.read().ok()?;
-    let action = guard.as_ref()?.bindings.get(&shortcut)?;
+/// Operações que o arquivo do usuário define para um atalho do mouse.
+pub fn custom_for(actions: Option<&CustomActions>, shortcut: Shortcut) -> Option<Vec<Op>> {
+    let action = actions?.bindings.get(&shortcut)?;
     custom::plan(action, Os::current()).ok()
 }
 
@@ -67,9 +54,13 @@ impl Executor {
     }
 
     /// Atalho apertado: a ação customizada, se houver, senão a embutida.
-    pub fn shortcut_pressed(&mut self, shortcut: Shortcut) -> Result<(), Error> {
-        match custom_for(shortcut) {
-            Some(ops) => ops.iter().try_for_each(|op| self.op(op)),
+    pub fn shortcut_pressed(
+        &mut self,
+        shortcut: Shortcut,
+        custom: Option<Vec<Op>>,
+    ) -> Result<(), Error> {
+        match custom {
+            Some(ops) => self.ops(&ops),
             None => self.run(&host_action(shortcut, Os::current())),
         }
     }
@@ -77,6 +68,11 @@ impl Executor {
     /// Fim do aviso de atalho: solta o Hyper, se estava segurado.
     pub fn shortcut_released(&mut self) -> Result<(), Error> {
         self.op(&Op::HyperUp)
+    }
+
+    /// Executa as operações em ordem.
+    pub fn ops(&mut self, ops: &[Op]) -> Result<(), Error> {
+        ops.iter().try_for_each(|op| self.op(op))
     }
 
     fn op(&mut self, op: &Op) -> Result<(), Error> {
@@ -93,6 +89,20 @@ impl Executor {
                 sleep(Duration::from_millis(u64::from(*ms)));
                 Ok(())
             }
+            Op::Media(key) => self
+                .enigo
+                .key(media_key(*key), Direction::Click)
+                .map_err(|e| Error::Io(format!("falha na tecla de mídia: {e}"))),
+            #[cfg(target_os = "macos")]
+            Op::Window(command) => window_macos::run(*command),
+            #[cfg(not(target_os = "macos"))]
+            Op::Window(_) => Err(Error::Invalid(
+                "organizar janelas só funciona no macOS".into(),
+            )),
+            Op::Scroll(lines) => self
+                .enigo
+                .scroll(*lines, Axis::Vertical)
+                .map_err(|e| Error::Io(format!("falha ao rolar: {e}"))),
         }
     }
 
@@ -158,11 +168,24 @@ fn open(target: &str) -> Result<(), Error> {
 }
 
 fn spawn(program: &str, args: &[&str]) -> Result<(), Error> {
-    Command::new(program)
+    let mut child = Command::new(program)
         .args(args)
         .spawn()
-        .map(|_| ())
-        .map_err(|e| Error::Io(format!("{program}: {e}")))
+        .map_err(|e| Error::Io(format!("{program}: {e}")))?;
+    // Espera em outra thread para não deixar processo zumbi.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+fn media_key(key: MediaKey) -> Key {
+    match key {
+        MediaKey::PlayPause => Key::MediaPlayPause,
+        MediaKey::NextTrack => Key::MediaNextTrack,
+        MediaKey::PreviousTrack => Key::MediaPrevTrack,
+        MediaKey::VolumeUp => Key::VolumeUp,
+        MediaKey::VolumeDown => Key::VolumeDown,
+        MediaKey::Mute => Key::VolumeMute,
+    }
 }
 
 fn to_enigo(k: HostKey) -> Option<Key> {
@@ -172,6 +195,9 @@ fn to_enigo(k: HostKey) -> Option<Key> {
         HostKey::Alt => Key::Alt,
         HostKey::Meta => Key::Meta,
         HostKey::Char(' ') => Key::Space,
+        #[cfg(target_os = "macos")]
+        HostKey::Char(c) => Key::Other(keyboard_macos::key_code(c)?),
+        #[cfg(not(target_os = "macos"))]
         HostKey::Char(c) => Key::Unicode(c),
         HostKey::Tab => Key::Tab,
         HostKey::Escape => Key::Escape,
@@ -230,6 +256,7 @@ fn wants_back(wanted: Option<&str>, opened: &str) -> bool {
 pub fn run(
     stop: &AtomicBool,
     chosen: impl Fn() -> Option<String>,
+    bindings: Bindings,
     mut on_event: impl FnMut(&DeviceEvent),
     mut on_error: impl FnMut(&Error),
 ) {
@@ -279,7 +306,9 @@ pub fn run(
                     };
                     if let Some(ex) = executor.as_mut() {
                         let result = match &event {
-                            DeviceEvent::ShortcutPressed(s) => ex.shortcut_pressed(*s),
+                            DeviceEvent::ShortcutPressed(s) => {
+                                ex.shortcut_pressed(*s, bindings(*s))
+                            }
                             DeviceEvent::ShortcutReleased => ex.shortcut_released(),
                             _ => Ok(()),
                         };
@@ -306,6 +335,11 @@ pub fn run(
         }
     }
 }
+
+#[cfg(target_os = "macos")]
+pub mod keyboard_macos;
+#[cfg(target_os = "macos")]
+pub mod window_macos;
 
 #[cfg(test)]
 mod tests {
@@ -349,11 +383,12 @@ mod tests {
         let mut file = CustomActions::new();
         file.bindings
             .insert(Shortcut::Mail, custom::CustomAction::Hyper);
-        set_custom_actions(Some(file)).unwrap();
-        assert_eq!(custom_for(Shortcut::Mail), Some(vec![Op::HyperDown]));
-        assert_eq!(custom_for(Shortcut::Copy), None);
-        set_custom_actions(None).unwrap();
-        assert_eq!(custom_for(Shortcut::Mail), None);
+        assert_eq!(
+            custom_for(Some(&file), Shortcut::Mail),
+            Some(vec![Op::HyperDown])
+        );
+        assert_eq!(custom_for(Some(&file), Shortcut::Copy), None);
+        assert_eq!(custom_for(None, Shortcut::Mail), None);
     }
 
     #[test]

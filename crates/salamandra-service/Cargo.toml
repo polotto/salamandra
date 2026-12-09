@@ -15,3 +15,10 @@ enigo = "0.6"
 salamandra-core = { path = "../salamandra-core", features = ["serde"] }
 serde_json = "1.0.154"
 salamandra-hid = { path = "../salamandra-hid" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-graphics = "0.25"
+core-foundation = "0.10"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSScreen"] }

@@ -122,7 +122,33 @@ export interface ConnectedMouse {
 }
 
 export type Modifier = "Ctrl" | "Shift" | "Alt" | "Cmd";
-export type Builtin = "MissionControl" | "Launchpad" | "ShowDesktop";
+export type Builtin =
+  | "MissionControl"
+  | "Launchpad"
+  | "ShowDesktop"
+  | "PlayPause"
+  | "NextTrack"
+  | "PreviousTrack"
+  | "VolumeUp"
+  | "VolumeDown"
+  | "Mute"
+  | "ScrollUp"
+  | "ScrollDown"
+  | "WindowFocusLeft"
+  | "WindowFocusRight"
+  | "WindowFocusUp"
+  | "WindowFocusDown"
+  | "WindowMoveLeft"
+  | "WindowMoveRight"
+  | "WindowMoveUp"
+  | "WindowMoveDown"
+  | "WindowWider"
+  | "WindowNarrower"
+  | "WindowTaller"
+  | "WindowShorter"
+  | "WindowMaximize"
+  | "WindowCenter"
+  | "WindowNextScreen";
 
 export type CustomAction =
   | { type: "Keys"; modifiers: Modifier[]; key: string }
@@ -138,4 +164,20 @@ export interface CustomActions {
   format: string;
   version: number;
   bindings: Partial<Record<Shortcut, CustomAction>>;
+}
+
+export type HyperSource = "CapsLock" | "RightCommand" | "RightOption";
+
+export interface KeyBinding {
+  hyper: boolean;
+  modifiers: Modifier[];
+  key: string;
+  action: CustomAction;
+}
+
+export interface KeyboardConfig {
+  format: string;
+  version: number;
+  hyper: { enabled: boolean; source: HyperSource; modifiers: Modifier[] };
+  bindings: KeyBinding[];
 }

@@ -3,6 +3,9 @@
   import { shortcuts } from "./shortcuts";
   import type { ButtonAction, FireTarget, Shortcut, Special } from "./types";
   import { t } from "./i18n.svelte";
+  import KeyPicker from "./KeyPicker.svelte";
+  import ModifierChecks from "./ModifierChecks.svelte";
+  import { hidLabel, hidNameFromEvent, metaName } from "./hostKeys";
   import { keys } from "./keys.svelte";
   import { app } from "./state.svelte";
 
@@ -18,6 +21,10 @@
     "Lateral 7", "Lateral 8", "Lateral 9", "Lateral 10", "Lateral 11", "Lateral 12",
     "Roda para cima", "Roda para baixo",
   ];
+
+  /** Teclas do mouse para o seletor: [código, nome]. */
+  const keyOptions = $derived(keys.list.map(([name, usage]): [number, string] => [usage, hidLabel(name)]));
+  const keyFromEvent = (e: KeyboardEvent) => keys.list.find(([name]) => name === hidNameFromEvent(e))?.[1];
 
   type Kind = ButtonAction["type"];
   const kinds: [Kind, string][] = [
@@ -63,7 +70,7 @@
     [1, "Ctrl"],
     [2, "Shift"],
     [4, "Alt"],
-    [8, "Win/Cmd"],
+    [8, metaName],
   ];
 
   function defaultFor(kind: Kind): ButtonAction {
@@ -118,24 +125,20 @@
       </select>
 
       {#if action.type === "Key"}
-        <select bind:value={action.value}>
-          {#each keys.list as [name, usage]}<option value={usage}>{name}</option>{/each}
-        </select>
+        <KeyPicker bind:value={action.value} options={keyOptions} fromEvent={keyFromEvent} />
       {:else if action.type === "Combo"}
-        {#each modifiers as [bit, label]}
-          {@const combo = action.value}
-          <label class="mod">
-            <input
-              type="checkbox"
-              checked={(combo.modifiers & bit) !== 0}
-              onchange={(e) => (combo.modifiers = e.currentTarget.checked ? combo.modifiers | bit : combo.modifiers & ~bit)}
-            />
-            {label}
-          </label>
-        {/each}
-        <select bind:value={action.value.key}>
-          {#each keys.list as [name, usage]}<option value={usage}>{name}</option>{/each}
-        </select>
+        {@const combo = action.value}
+        <ModifierChecks
+          items={modifiers.map(([bit, label]) => [bit, label])}
+          isOn={(bit) => (combo.modifiers & bit) !== 0}
+          toggle={(bit) => (combo.modifiers ^= bit)}
+        />
+        <KeyPicker
+          bind:value={action.value.key}
+          options={keyOptions}
+          fromEvent={keyFromEvent}
+          onmodifiers={(m) => (combo.modifiers = (m.ctrl ? 1 : 0) | (m.shift ? 2 : 0) | (m.alt ? 4 : 0) | (m.meta ? 8 : 0))}
+        />
       {:else if action.type === "Media"}
         <select bind:value={action.value}>
           {#each media as [usage, label]}<option value={usage}>{t(label)}</option>{/each}
@@ -170,9 +173,7 @@
         </select>
         {#if fire.target.type === "Key"}
           {@const target = fire.target}
-          <select bind:value={target.value}>
-            {#each keys.list as [name, usage]}<option value={usage}>{name}</option>{/each}
-          </select>
+          <KeyPicker bind:value={target.value} options={keyOptions} fromEvent={keyFromEvent} />
         {/if}
         <input class="num" type="number" min="1" max="255" bind:value={fire.times} />
         <span class="muted">{t("vezes")}</span>

@@ -66,3 +66,17 @@ com Svelte 5 (app).
 - Ghidra 12.1 em modo headless (`analyzeHeadless` com um script que despeja
   todas as funções em C), sobre `hid.exe` e `ldcfg.exe` do instalador oficial.
 - Nada da decompilação é versionado; só os fatos, em `docs/protocol.md`.
+
+## Migração para fora do Tauri (08/12/2026, branch `feat/replace-tauri`)
+
+- Feito: `wry` + `tao` em `app/desktop/`, casos de uso em `crates/salamandra-usecases/`,
+  Hyper e atalhos de teclado no macOS. Detalhes no `AGENTS.md`.
+- Comandos atuais: `./run.sh dev` e `./run.sh build`. As menções a `tauri` acima são históricas.
+- Falta validar no Mac de trabalho: Hyper, atalhos, gravação no mouse, diálogos, bandeja.
+- Só fazer merge depois dessa validação.
+- Pendente: `.msi`, `.rpm` e AppImage; menu do macOS traduzido; atalhos de teclado fora do macOS.
+
+## Aba Teclado em janela pequena (2026-12-09)
+- Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).
+- A janela não encolhe abaixo de 900x600; a consulta de contêiner de 460px só vale se a barra lateral mudar.
+- Teste real no teclado e no mouse segue pendente (task I.1).

@@ -34,7 +34,7 @@ Esta versão porta para Rust + Tauri e completa o que falta.
 - [ ] B.3 o mesmo no Linux (GNOME/KDE por `gsettings`/`kwriteconfig`; o resto avisa)
 
 ## Trilha C: app Tauri (depende de A.4)
-- [x] C.1 esqueleto Tauri, lista de perfis, conexão, avisos do mouse na tela
+- [x] C.1 esqueleto wry + tao (trocou o Tauri), lista de perfis, conexão, avisos do mouse na tela
 - [x] C.2 telas: Geral (polling, rolagem), DPI (link XY), Luz (gravação conferida no mouse pelo app); ajustes do SO ficam na Trilha B
 - [x] C.3 botões com todas as funções e configurações de tiro rápido, com o aviso do clique esquerdo
 - [x] C.4 gerenciador de macros: gravar teclado e mouse com tempo, editar,
@@ -49,7 +49,7 @@ Esta versão porta para Rust + Tauri e completa o que falta.
 
 ## Trilha D: distribuição (depende de C.1)
 - [x] D.1 GitHub Actions: build, testes, clippy, fmt e checagens do front em Windows, Linux e macOS (`.github/workflows/ci.yml`), verde nos três
-- [x] D.2 instaladores: `.msi`/`.exe`, `.dmg`, `.AppImage`/`.deb`/`.rpm`, com regra udev no Linux (`.github/workflows/release.yml`, dispara com tag `v*`)
+- [x] D.2 pacotes: `.zip` (Windows), `.dmg`, `.deb`, com regra udev no Linux (`.github/workflows/release.yml`, dispara com tag `v*`)
 
 ## Trilha E: projeto aberto
 - [x] E.1 repo público, README com lista de compatibilidade (mouses, sistemas,

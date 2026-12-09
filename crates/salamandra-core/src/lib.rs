@@ -7,6 +7,7 @@ pub mod custom;
 pub mod defaults;
 pub mod events;
 pub mod fake;
+pub mod keyboard;
 pub mod keys;
 pub mod macros;
 pub mod map;
@@ -14,6 +15,7 @@ pub mod model;
 pub mod mouse;
 pub mod packet;
 pub mod spec;
+pub mod window;
 
 pub use buttons::{ButtonAction, FireTarget, Modifiers, Shortcut, Special};
 pub use macros::MacroEvent;

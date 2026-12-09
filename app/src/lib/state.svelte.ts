@@ -1,9 +1,9 @@
 import * as api from "./api";
-import { ask, open, save } from "@tauri-apps/plugin-dialog";
+import { confirmDialog, openFile, saveFile } from "./bridge";
 import type { ConnectedMouse, DeviceEvent, MacroEvent, ModelInfo, Profile } from "./types";
 import { t } from "./i18n.svelte";
 
-export type Page = { kind: "profile"; index: number } | { kind: "macros" } | { kind: "actions" } | { kind: "about" };
+export type Page = { kind: "profile"; index: number } | { kind: "macros" } | { kind: "actions" } | { kind: "keyboard" } | { kind: "about" };
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -19,6 +19,8 @@ class AppState {
   busy = $state(false);
   message = $state<string | null>(null);
   error = $state<string | null>(null);
+  /** Aviso do serviço em segundo plano; ações do mouse não apagam. */
+  serviceError = $state<string | null>(null);
   activeProfile = $state(0);
   /** Como está no mouse. */
   loaded = $state<Profile[]>([]);
@@ -97,10 +99,7 @@ class AppState {
   }
 
   async exportProfile(p: number) {
-    const path = await save({
-      defaultPath: `perfil-${p + 1}.salamandra.json`,
-      filters: [{ name: "Salamandra", extensions: ["json"] }],
-    });
+    const path = await saveFile(`perfil-${p + 1}.salamandra.json`);
     if (!path) return;
     if ((await this.run("Salvando...", () => api.exportProfile(path, $state.snapshot(this.edited[p])))) !== undefined)
       this.message = t("Perfil salvo em arquivo");
@@ -108,7 +107,7 @@ class AppState {
 
   /** Carrega no editor; o usuário confere e grava. */
   async importProfile(p: number) {
-    const path = await open({ filters: [{ name: "Salamandra", extensions: ["json"] }] });
+    const path = await openFile();
     if (!path) return;
     const profile = await this.run("Carregando...", () => api.importProfile(path));
     if (profile) {
@@ -118,12 +117,13 @@ class AppState {
   }
 
   async backup() {
-    const path = await save({ defaultPath: "salamandra-backup.json", filters: [{ name: "JSON", extensions: ["json"] }] });
+    const path = await saveFile("salamandra-backup.json");
     if (!path) return;
     if ((await this.run("Fazendo backup...", () => api.backup(path))) !== undefined) this.message = t("Backup salvo");
   }
 
   private applySnapshot(snap: { model: ModelInfo; active_profile: number; profiles: Profile[]; macros: MacroEvent[][] }) {
+    this.connected = true;
     this.model = snap.model;
     this.activeProfile = snap.active_profile;
     this.loaded = snap.profiles;
@@ -132,7 +132,7 @@ class AppState {
   }
 
   async restore() {
-    const path = await open({ filters: [{ name: "JSON", extensions: ["json"] }] });
+    const path = await openFile();
     if (!path) return;
     const snap = await this.run("Restaurando...", () => api.restore(path));
     if (snap) {
@@ -142,7 +142,7 @@ class AppState {
   }
 
   async resetAll(question: string) {
-    if (!(await ask(question, { kind: "warning" }))) return;
+    if (!(await confirmDialog(question))) return;
     const snap = await this.run("Voltando ao padrão de fábrica...", api.resetAll);
     if (snap) {
       this.applySnapshot(snap);

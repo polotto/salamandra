@@ -100,11 +100,9 @@ Na página de [Releases](https://github.com/polotto/salamandra/releases), baixe:
 
 | Sistema | Arquivo |
 | --- | --- |
-| Windows | `Salamandra_x.y.z_x64-setup.exe` ou `Salamandra_x.y.z_x64_en-US.msi` |
-| macOS (Intel e Apple Silicon) | `Salamandra_x.y.z_universal.dmg` |
-| Linux (Debian, Ubuntu) | `Salamandra_x.y.z_amd64.deb` |
-| Linux (Fedora, openSUSE) | `Salamandra-x.y.z-1.x86_64.rpm` |
-| Linux (outros) | `Salamandra_x.y.z_amd64.AppImage` |
+| Windows | `salamandra-vx.y.z-windows-x86_64.zip` |
+| macOS (Intel e Apple Silicon) | `salamandra-vx.y.z-macos-universal.dmg` |
+| Linux (Debian, Ubuntu) | `salamandra_x.y.z_amd64.deb` |
 
 Os instaladores não são assinados, então o sistema avisa na primeira vez:
 
@@ -114,8 +112,7 @@ Os instaladores não são assinados, então o sistema avisa na primeira vez:
   Sistema > Privacidade e Segurança e clique em "Abrir Mesmo Assim". Se o
   macOS disser que o app está danificado, rode
   `xattr -dr com.apple.quarantine /Applications/Salamandra.app`.
-- **Linux**: o `.deb` e o `.rpm` já instalam a regra udev. Com o AppImage,
-  instale a regra à mão (veja abaixo) e dê permissão de execução ao arquivo.
+- **Linux**: o `.deb` já instala a regra udev.
 
 ### Linha de comando e servidor MCP
 
@@ -150,10 +147,17 @@ uma pasta de sua escolha e adicione essa pasta à variável `Path`.
 Tudo está em `salamandra --help`. O registro do servidor MCP está em
 [Servidor MCP](#servidor-mcp).
 
+### Teclado (macOS)
+
+A aba **Teclado** transforma Caps Lock, Command direito ou Option direito em
+Hyper e liga atalhos a abrir apps, teclas, mídia, volume e rolagem. Libere o
+Salamandra em Ajustes > Privacidade e Segurança > Acessibilidade e reabra o
+app. Feche outro programa que remapeie o teclado. Nenhuma tecla é gravada. As letras seguem o layout de teclado ativo. As ações de janela focam, trocam de lugar, redimensionam, maximizam e movem entre telas.
+
 ## Como compilar
 
 Precisa de [Rust](https://rustup.rs) estável e [Node.js](https://nodejs.org) 22
-ou mais novo. No Linux, também das bibliotecas do Tauri e do hidapi:
+ou mais novo. No Linux, também das bibliotecas do WebKitGTK e do hidapi:
 
 ```sh
 sudo apt-get install libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
@@ -162,13 +166,11 @@ sudo apt-get install libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-
 App:
 
 ```sh
-cd app
-npm install
-npm run tauri dev                  # para testar
-npm run tauri build                # instalador do seu sistema
+./run.sh dev                       # para testar
+./run.sh build                     # binário de release (no macOS, o .app)
 ```
 
-Linha de comando e servidor MCP, sem Tauri, Node.js, WebKit nem libxdo (no
+Linha de comando e servidor MCP, sem janela, Node.js, WebKit nem libxdo (no
 Linux só o `libudev-dev`), compilados do repo:
 
 ```sh
@@ -208,7 +210,7 @@ também se recusa a deixar um perfil sem clique esquerdo. Faça um
 
 ### Linux: acesso ao mouse sem root
 
-Só para o AppImage, o arquivo do CLI ou quem compilou (o `.deb` e o `.rpm` já fazem isso). Num clone, copie o arquivo; senão baixe:
+Só para o arquivo do CLI ou quem compilou (o `.deb` já faz isso). Num clone, copie o arquivo; senão baixe:
 
 ```sh
 # num clone:

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::buttons::Shortcut;
 use crate::events::{HostKey, Os};
+use crate::window::{Side, WindowCommand};
 use crate::Error;
 
 pub const FORMAT: &str = "salamandra-actions";
@@ -35,7 +36,44 @@ pub enum Builtin {
     /// Só macOS.
     Launchpad,
     ShowDesktop,
+    PlayPause,
+    NextTrack,
+    PreviousTrack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+    ScrollUp,
+    ScrollDown,
+    // Janelas: só macOS.
+    WindowFocusLeft,
+    WindowFocusRight,
+    WindowFocusUp,
+    WindowFocusDown,
+    WindowMoveLeft,
+    WindowMoveRight,
+    WindowMoveUp,
+    WindowMoveDown,
+    WindowWider,
+    WindowNarrower,
+    WindowTaller,
+    WindowShorter,
+    WindowMaximize,
+    WindowCenter,
+    WindowNextScreen,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaKey {
+    PlayPause,
+    NextTrack,
+    PreviousTrack,
+    VolumeUp,
+    VolumeDown,
+    Mute,
+}
+
+/// Linhas roladas por disparo de rolagem.
+const SCROLL_LINES: i32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -70,12 +108,18 @@ pub enum CustomAction {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CustomActions {
     pub format: String,
     pub version: u32,
     pub bindings: BTreeMap<Shortcut, CustomAction>,
+}
+
+impl Default for CustomActions {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CustomActions {
@@ -113,6 +157,10 @@ pub enum Op {
     Open(String),
     Spawn(Vec<String>),
     Wait(u32),
+    Media(MediaKey),
+    /// Linhas; positivo rola para baixo.
+    Scroll(i32),
+    Window(WindowCommand),
 }
 
 /// Teclas do Hyper, na ordem em que são apertadas.
@@ -202,6 +250,34 @@ fn builtin(b: Builtin, os: Os) -> Result<Op, Error> {
         }
         (Builtin::ShowDesktop, Os::MacOs) => keys(&[], HostKey::F(11)),
         (Builtin::ShowDesktop, _) => keys(&[HostKey::Meta], HostKey::Char('d')),
+        (Builtin::PlayPause, _) => Op::Media(MediaKey::PlayPause),
+        (Builtin::NextTrack, _) => Op::Media(MediaKey::NextTrack),
+        (Builtin::PreviousTrack, _) => Op::Media(MediaKey::PreviousTrack),
+        (Builtin::VolumeUp, _) => Op::Media(MediaKey::VolumeUp),
+        (Builtin::VolumeDown, _) => Op::Media(MediaKey::VolumeDown),
+        (Builtin::Mute, _) => Op::Media(MediaKey::Mute),
+        (Builtin::ScrollUp, _) => Op::Scroll(-SCROLL_LINES),
+        (Builtin::ScrollDown, _) => Op::Scroll(SCROLL_LINES),
+        (Builtin::WindowFocusLeft, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Left)),
+        (Builtin::WindowFocusRight, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Right)),
+        (Builtin::WindowFocusUp, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Up)),
+        (Builtin::WindowFocusDown, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Down)),
+        (Builtin::WindowMoveLeft, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Left)),
+        (Builtin::WindowMoveRight, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Right)),
+        (Builtin::WindowMoveUp, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Up)),
+        (Builtin::WindowMoveDown, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Down)),
+        (Builtin::WindowWider, Os::MacOs) => Op::Window(WindowCommand::Wider),
+        (Builtin::WindowNarrower, Os::MacOs) => Op::Window(WindowCommand::Narrower),
+        (Builtin::WindowTaller, Os::MacOs) => Op::Window(WindowCommand::Taller),
+        (Builtin::WindowShorter, Os::MacOs) => Op::Window(WindowCommand::Shorter),
+        (Builtin::WindowMaximize, Os::MacOs) => Op::Window(WindowCommand::Maximize),
+        (Builtin::WindowCenter, Os::MacOs) => Op::Window(WindowCommand::Center),
+        (Builtin::WindowNextScreen, Os::MacOs) => Op::Window(WindowCommand::NextScreen),
+        _ => {
+            return Err(Error::Invalid(
+                "organizar janelas só funciona no macOS".into(),
+            ))
+        }
     })
 }
 
