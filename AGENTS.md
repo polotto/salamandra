@@ -15,14 +15,19 @@ Redragon M901-1 Perdition 2 (USB `04d9:fc40`, firmware Holtek). Meta da v1:
 - checagem do front: `cd app && npm run check`
 
 ## Arquitetura
-- `crates/salamandra-core/`: protocolo (pacotes, mapa de memória, modelos),
+- `crates/salamandra-device/`: contrato comum (`Driver`, `DeviceInfo`, `Capability`,
+  `Registry`, `Transport`, `Error`). Não conhece nenhum modelo.
+- `crates/salamandra-driver-*/`: um crate por família de dispositivo, sem I/O. Cada um
+  implementa `Driver`. `salamandra-drivers` é o único que lista todos (uma feature por
+  driver): tirar um dispositivo é desligar a feature; somar é criar o crate e a feature.
+- `crates/salamandra-driver-redragon/`: mouses Redragon. Protocolo (pacotes, mapa de memória, modelos),
   sem I/O. Tudo testável sem mouse.
 - `crates/salamandra-hid/`: transporte por `hidapi` (Windows `HidD_SetFeature`,
   Linux `hidraw`, macOS IOKit) e a API de alto nível `Mouse`.
 - `crates/salamandra-cli/`: CLI. Biblioteca (`run`, `execute`: cada comando devolve o
   texto) mais um binário fino. Não pode depender de biblioteca de janela nem de `enigo` (o CI confere).
 - `crates/salamandra-mcp/`: servidor MCP por stdio, escrito à mão. Cada ferramenta vira
-  um comando do CLI; os testes usam `salamandra_core::fake::MemoryTransport`.
+  um comando do CLI; os testes usam `salamandra_driver_redragon::fake::MemoryTransport`.
 - `crates/salamandra-service/`: serviço em segundo plano. Escuta os avisos do
   mouse e executa os atalhos (copiar, navegador...) com `enigo`. No macOS
   precisa da permissão de Acessibilidade.
@@ -46,7 +51,7 @@ Redragon M901-1 Perdition 2 (USB `04d9:fc40`, firmware Holtek). Meta da v1:
   oficial usa (`docs/protocol.md`). Região desconhecida pode inutilizar o mouse.
 - IMPORTANT: nunca gravar perfil sem nenhum botão com clique esquerdo (regra do
   oficial: "at least one click function to be retained").
-- Montagem de pacote é função pura no `salamandra-core`, com teste que compara
+- Montagem de pacote é função pura no `salamandra-driver-redragon`, com teste que compara
   com os bytes do software oficial ou com leitura real do mouse.
 - Nada do software oficial entra no repo: código, binário, imagem, `.ini` ou
   texto. Valores (endereços, códigos, padrões de fábrica) são fatos e entram

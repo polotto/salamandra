@@ -38,7 +38,10 @@ CI runs all of this on Windows, Linux and macOS on every push and pull request.
 
 | Folder | Contents |
 | --- | --- |
-| `crates/salamandra-core` | protocol, memory map, models and the `Mouse` API. No I/O; tested without a mouse |
+| `crates/salamandra-device` | the contract every device driver meets (`Driver`, `Capability`, `Registry`). No models |
+| `crates/salamandra-drivers` | the one place that lists the drivers, one Cargo feature each |
+| `crates/salamandra-driver-k500` | Machenike K500-B94 keyboard driver (read-only for now) |
+| `crates/salamandra-driver-redragon` | protocol, memory map, models and the `Mouse` API. No I/O; tested without a mouse |
 | `crates/salamandra-hid` | USB HID transport over `hidapi` |
 | `crates/salamandra-service` | service that listens to the mouse and runs the shortcuts on the PC |
 | `crates/salamandra-cli` | `salamandra` command line |
@@ -56,7 +59,7 @@ unexpectedly.
 - Only write addresses and sizes documented in `docs/protocol.md`.
 - Never leave a profile without a button set to left click (the core already
   refuses it).
-- Every packet builder is a pure function in `salamandra-core` and has a test.
+- Every packet builder is a pure function in `salamandra-driver-redragon` and has a test.
 - Before testing a write on a real mouse, back up:
   `salamandra backup my-mouse.json`.
 
@@ -85,7 +88,7 @@ fields, no Cmd/Ctrl+A, no right click menu and no browser shortcuts
 4. **Start by reading only**: read the same addresses the vendor software reads
    and compare with what it shows on screen.
 5. **Document** the protocol in `docs/`, like `docs/protocol.md`.
-6. **Implement** the memory map and the tests in `salamandra-core`, with real
+6. **Implement** the memory map and the tests in `salamandra-driver-redragon`, with real
    bytes read from the mouse.
 7. **Test writing** with a backup made, one field at a time, checking the
    physical effect (LED, pointer, key), and restore at the end.
@@ -101,7 +104,7 @@ A model marked `untested` becomes `tested` when a report (issue template
 - the physical effect confirmed for LED, DPI and one remapped button;
 - a backup restored at the end, with `show` matching the first output.
 
-The change is one line in `crates/salamandra-core/src/spec.rs`
+The change is one line in `crates/salamandra-driver-redragon/src/spec.rs`
 (`Status::Tested`) and the status column in both READMEs and in
 `docs/models/<model>.md`, in the same commit. A failed or partial report
 does not promote the model: open an issue with what failed instead.
@@ -122,3 +125,10 @@ does not promote the model: open an issue with what failed instead.
 
 By contributing, you agree that your contribution will be published under the
 project's MIT license.
+
+## Adding a new device family
+
+1. Create `crates/salamandra-driver-<name>` (no I/O) that depends only on `salamandra-device`.
+2. Implement `Driver`: `id`, `models` (one `DeviceInfo` per model, with its `Capability` list) and `probe`.
+3. In `crates/salamandra-drivers`, add the dependency and a feature, and push the driver in `registry()`.
+4. Test the protocol with a fake `Transport`, no hardware. Removing the device is turning the feature off.

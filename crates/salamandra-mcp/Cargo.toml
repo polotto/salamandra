@@ -16,5 +16,5 @@ path = "src/main.rs"
 
 [dependencies]
 salamandra-cli = { path = "../salamandra-cli" }
-salamandra-core = { path = "../salamandra-core" }
+salamandra-driver-redragon = { path = "../salamandra-driver-redragon" }
 serde_json = "1.0.154"

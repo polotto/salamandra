@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use salamandra_core::{DeviceSpec, Error, Mouse};
+use salamandra_driver_redragon::{DeviceSpec, Error, Mouse};
 use salamandra_hid::HidTransport;
 use salamandra_usecases::ports::{Files, MouseGateway};
 

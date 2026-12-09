@@ -1,4 +1,4 @@
-// Espelho dos modelos de `salamandra-core` (serde: enums como {type, value}).
+// Espelho dos modelos de `salamandra-driver-redragon` (serde: enums como {type, value}).
 
 export type PollingRate = "Hz125" | "Hz250" | "Hz500" | "Hz1000";
 

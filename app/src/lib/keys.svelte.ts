@@ -1,6 +1,6 @@
 import { keyNames } from "./api";
 
-/** Tabela de teclas do núcleo (`salamandra_core::keys`), carregada uma vez. */
+/** Tabela de teclas do núcleo (`salamandra_driver_redragon::keys`), carregada uma vez. */
 class Keys {
   list = $state<[string, number][]>([]);
 

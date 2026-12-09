@@ -138,6 +138,7 @@ Extract it and put the two files in a folder on your `PATH`:
 mkdir salamandra-cli && tar -xzf salamandra-cli-vx.y.z-<system>.tar.gz -C salamandra-cli
 cd salamandra-cli
 sudo install salamandra salamandra-mcp /usr/local/bin/
+salamandra devices   # lists the connected devices and what each can do
 salamandra show
 ```
 

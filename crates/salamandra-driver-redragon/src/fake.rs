@@ -1,9 +1,9 @@
 //! Mouse em memória: responde aos pacotes como o firmware, sem USB. Serve para
 //! testar o CLI e o servidor MCP sem o mouse.
 
-use crate::mouse::Transport;
 use crate::packet::{self, CMD_READ, CMD_WRITE, DATA_OFFSET};
 use crate::Error;
+use crate::Transport;
 
 /// Cobre o último slot de macro (`0x478 + 15 * 200`) com folga.
 const MEMORY_SIZE: usize = 0x1200;

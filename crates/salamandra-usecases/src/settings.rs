@@ -1,9 +1,9 @@
 //! Configurações que ficam só no computador.
 
-use salamandra_core::custom::CustomActions;
-use salamandra_core::events::Os;
-use salamandra_core::keyboard::KeyboardConfig;
-use salamandra_core::{map, Error};
+use salamandra_driver_redragon::custom::CustomActions;
+use salamandra_driver_redragon::events::Os;
+use salamandra_driver_redragon::keyboard::KeyboardConfig;
+use salamandra_driver_redragon::{map, Error};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 

@@ -1,0 +1,19 @@
+[package]
+name = "salamandra-drivers"
+description = "Ponto único onde os drivers de dispositivo entram no programa"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+salamandra-device = { path = "../salamandra-device" }
+salamandra-driver-redragon = { path = "../salamandra-driver-redragon", optional = true }
+salamandra-driver-k500 = { path = "../salamandra-driver-k500", optional = true }
+
+# Cada driver é uma feature. Para tirar um dispositivo, desligue a feature;
+# para somar um, crie o crate `salamandra-driver-*`, a dependência e a feature aqui.
+[features]
+default = ["redragon", "k500"]
+redragon = ["dep:salamandra-driver-redragon"]
+k500 = ["dep:salamandra-driver-k500"]

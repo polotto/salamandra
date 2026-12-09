@@ -5,9 +5,9 @@
 pub mod buttons;
 pub mod custom;
 pub mod defaults;
+pub mod driver;
 pub mod events;
 pub mod fake;
-pub mod k500;
 pub mod keyboard;
 pub mod keys;
 pub mod macros;
@@ -21,30 +21,12 @@ pub mod window;
 pub use buttons::{ButtonAction, FireTarget, Modifiers, Shortcut, Special};
 pub use macros::MacroEvent;
 pub use model::{DpiLevel, Led, LedMode, PollingRate, Profile};
-pub use mouse::{Mouse, Transport};
+pub use mouse::Mouse;
+pub use salamandra_device::Transport;
 pub use spec::{DeviceSpec, DpiCodec, LedCodec, Status};
 
 pub const VENDOR_ID: u16 = 0x04D9;
 /// Interface de configuração (vendor).
 pub const USAGE_PAGE: u16 = 0xFFA0;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Error {
-    NotFound,
-    Io(String),
-    BadResponse(Vec<u8>),
-    Invalid(String),
-}
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NotFound => write!(f, "mouse Redragon suportado não encontrado"),
-            Self::Io(msg) => write!(f, "falha de comunicação: {msg}"),
-            Self::BadResponse(r) => write!(f, "resposta inesperada: {}", packet::hex(r)),
-            Self::Invalid(msg) => write!(f, "{msg}"),
-        }
-    }
-}
-
-impl std::error::Error for Error {}
+pub use salamandra_device::Error;

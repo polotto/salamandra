@@ -11,9 +11,11 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use enigo::{Axis, Direction, Enigo, Key, Keyboard, Mouse as _, Settings};
-use salamandra_core::custom::{self, CustomActions, MediaKey, Op};
-use salamandra_core::events::{host_action, parse_event, DeviceEvent, HostAction, HostKey, Os};
-use salamandra_core::{Error, Shortcut};
+use salamandra_driver_redragon::custom::{self, CustomActions, MediaKey, Op};
+use salamandra_driver_redragon::events::{
+    host_action, parse_event, DeviceEvent, HostAction, HostKey, Os,
+};
+use salamandra_driver_redragon::{Error, Shortcut};
 use salamandra_hid::HidTransport;
 
 /// Quem fornece as operações customizadas de um atalho (`None`: usa a embutida).
@@ -344,7 +346,7 @@ pub mod window_macos;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use salamandra_core::Shortcut;
+    use salamandra_driver_redragon::Shortcut;
 
     #[test]
     fn the_service_goes_back_to_the_chosen_mouse_only_when_it_is_on_another() {

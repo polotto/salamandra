@@ -1,5 +1,5 @@
 //! Move e foca janelas pela Acessibilidade do macOS. As contas ficam em
-//! `salamandra_core::window`.
+//! `salamandra_driver_redragon::window`.
 
 use std::ffi::c_void;
 use std::sync::RwLock;
@@ -17,8 +17,8 @@ use core_graphics::window::{
 };
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSScreen;
-use salamandra_core::window::{neighbor, place, Rect, WindowCommand};
-use salamandra_core::Error;
+use salamandra_driver_redragon::window::{neighbor, place, Rect, WindowCommand};
+use salamandra_driver_redragon::Error;
 
 /// Área útil de cada tela (sem barra de menus e Dock).
 static SCREENS: RwLock<Vec<Rect>> = RwLock::new(Vec::new());

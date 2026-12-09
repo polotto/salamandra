@@ -80,7 +80,7 @@ jobs:
         run: cargo build --locked --release -p salamandra-cli -p salamandra-mcp
 
       - name: Tests
-        run: cargo test --locked -p salamandra-core -p salamandra-cli -p salamandra-mcp
+        run: cargo test --locked -p salamandra-device -p salamandra-driver-redragon -p salamandra-driver-k500 -p salamandra-drivers -p salamandra-cli -p salamandra-mcp
 
       - name: No GUI in the dependency tree
         shell: bash

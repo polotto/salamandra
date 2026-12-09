@@ -6,7 +6,7 @@ use std::path::Path;
 #[cfg(unix)]
 use std::path::PathBuf;
 
-use salamandra_core::Error;
+use salamandra_driver_redragon::Error;
 
 pub const HIDDEN_FLAG: &str = "--hidden";
 const NAME: &str = "Salamandra";

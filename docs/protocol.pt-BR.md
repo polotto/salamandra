@@ -127,4 +127,4 @@ Dos perfis do instalador, conferidos com o mouse: 500 Hz, 1 linha de rolagem,
 DPI 1000/2000/4000/8000/12000 todos ligados com o nível ativo do perfil `p`
 igual a `p`, LED fixo brilho 2, cores vermelho/azul/verde/magenta/amarelo.
 Botões: L, R, M, tiro rápido L 3x, DPI+, DPI-, teclas 1..0, `+` e `-` do
-teclado numérico, rolar para cima e para baixo. Ver `crates/salamandra-core/src/defaults.rs`.
+teclado numérico, rolar para cima e para baixo. Ver `crates/salamandra-driver-redragon/src/defaults.rs`.
