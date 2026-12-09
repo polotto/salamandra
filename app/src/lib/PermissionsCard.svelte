@@ -25,7 +25,7 @@
   const texts: Record<string, () => { title: string; detail: string }> = {
     accessibility: () => ({
       title: t("Acessibilidade (macOS)"),
-      detail: t("Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade."),
+      detail: t("Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. Se ele já aparece ligado e continua faltando, remova a entrada com o botão − e adicione de novo."),
     }),
     first_open: () => ({
       title: t("Primeira abertura (macOS)"),

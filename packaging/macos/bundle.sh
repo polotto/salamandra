@@ -26,5 +26,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-codesign --force --sign - "$app"
+# Sem certificado, a assinatura é "ad hoc" e o requisito padrão é o hash do binário (cdhash):
+# muda a cada build e o macOS esquece a permissão de Acessibilidade. Fixar o requisito pelo
+# identificador do app faz o sistema reconhecer o app entre builds.
+codesign --force --sign - -r='designated => identifier "com.polotto.salamandra"' "$app"
+# Falha se o requisito fixo não foi gravado: sem ele a permissão de Acessibilidade se perde a cada build.
+codesign -d -r- "$app" 2>&1 | grep -q 'identifier "com.polotto.salamandra"' \
+  || { echo "assinatura sem o requisito fixo" >&2; exit 1; }
 echo "$app"

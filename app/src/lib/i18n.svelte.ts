@@ -125,7 +125,7 @@ const en: Record<string, string> = {
   "Falta liberar": "Needs your approval",
   "Só você faz": "Only you can do this",
   "Acessibilidade (macOS)": "Accessibility (macOS)",
-  "Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade.": "Needed for keyboard shortcuts, the Hyper key and window management. Allow Salamandra in System Settings > Privacy & Security > Accessibility.",
+  "Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. Se ele já aparece ligado e continua faltando, remova a entrada com o botão − e adicione de novo.": "Needed for keyboard shortcuts, the Hyper key and window management. Allow Salamandra in System Settings > Privacy & Security > Accessibility. If it already shows as on and still reads as missing, remove the entry with the − button and add it again.",
   "Primeira abertura (macOS)": "First open (macOS)",
   "O app não é assinado. Se o macOS bloquear, abra Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim.": "The app is not signed. If macOS blocks it, open System Settings > Privacy & Security and click Open Anyway.",
   "Regra de acesso ao mouse (Linux)": "Mouse access rule (Linux)",
