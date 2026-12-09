@@ -7,6 +7,7 @@ pub mod custom;
 pub mod defaults;
 pub mod events;
 pub mod fake;
+pub mod k500;
 pub mod keyboard;
 pub mod keys;
 pub mod macros;

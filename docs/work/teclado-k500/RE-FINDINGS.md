@@ -1,0 +1,103 @@
+# Achados da engenharia reversa: teclado K500-B94
+
+Fonte: `MKK_App_K500-B94.RGB.exe` (instalador Inno Setup, 3,4 MB, sha256
+`5bac1a0b...ce493c`), pacote "K500-B94 Wired Keyboard" da Machenike. O programa
+real é o `KeyboardDrv.exe` (MFC, 32 bits, sha256 `034ba636...d8ac486`), extraído
+com `innoextract` sem executar nada. Analisado com `rea` 6.4 e Ghidra 12.1.4.
+Para interoperabilidade. Nada do oficial entra no repo: só estes fatos, cada um
+com a função de origem. Atualizado em 09/12/2026.
+
+## Dispositivo
+| Item | Valor | Origem |
+| --- | --- | --- |
+| VID:PID | `258a:0049` (Sino Wealth) | `Cfg.ini` (`VID`, `PID`) |
+| Interface | usage page `0xFF00` (config), `0x0C` (mídia) | `FUN_00444ed0` |
+| Assinatura | `02 00 00 00 00 28` | `Cfg.ini` (`PSD`), `FUN_00444ed0` |
+| Versão do firmware | `HidD_GetAttributes`, campo de versão | `FUN_00444ed0` |
+| Teclas | 104 (`Layout=0x68`), matriz de 0x84 posições | `Cfg.ini`, `FUN_0040cea0` |
+
+O app abre 4 handles: configuração, comandos, mídia e música (`FUN_00444ed0`).
+Se a assinatura de 6 bytes não bate, ele solta o dispositivo e não usa.
+
+## Transporte
+Tudo por Feature Report (`HidD_SetFeature` e `HidD_GetFeature`), 3 tentativas com
+`Sleep(200)` entre elas (`FUN_004452a0`, `FUN_00445210`).
+
+| Report | Bytes (com ID) | Uso |
+| --- | --- | --- |
+| `05` | 7 ou 9 | consulta curta |
+| `06` | `0x408` | dados, envio e resposta |
+| `08` | `0x200` | dados de música (`FUN_004453e0`, cabeçalho `08 0A 7A 01`, 0x17A bytes) |
+
+### Consultas (report `05`)
+- Assinatura: `05 81 00...` (9 bytes). Espera 20 ms. `GetFeature` de 7 bytes:
+  `05` + 6 bytes de assinatura (`FUN_004454d0`).
+- Leitura de página: `05 cmd page 00 00 00 00` (7 bytes). Espera 20 ms.
+  `GetFeature(06, 0x407)`. A resposta repete o comando no primeiro byte e traz os
+  dados a partir do offset 7 do payload (`FUN_00445700`, `FUN_00445a00`).
+
+| Comando | Lê | Tamanho |
+| --- | --- | --- |
+| `0x83` | perfil | 136 bytes (`0x22` dwords) |
+| `0x84` | matriz de teclas | 1024 bytes (`0x100` dwords) |
+
+### Gravações (report `06`, 0x408 bytes)
+Cabeçalho de 7 bytes no payload, dados a partir do offset 7. Matriz de teclas:
+`cmd page 00 40 00 00 00`. Perfil: `cmd page` e zeros (o `0x40` não aparece).
+
+| Comando | Grava | Tamanho | Origem |
+| --- | --- | --- | --- |
+| `0x03` | perfil (cabeçalho `03 page` e zeros) | 136 | `FUN_00445600` |
+| `0x04` | matriz de teclas | 1024 | `FUN_004458e0` |
+| `0x05` | buffers de macro, páginas `0xDC`, `0xE0`, `0xE4`, `0xE8` | 1024 | `FUN_00445c00` |
+| `0x08` | tabela RGB (`RgbTabAddr`), até `0x3EB` bytes | | `FUN_00445b20` |
+| `0x09` | matriz de LED por tecla (modo jogo), páginas `GameAddr` e `GameAddr+4` | 1024 | `FUN_00445830` |
+
+### Páginas (padrões do app, `Cfg.ini` não os muda)
+| Nome | Valor | Chave do `Cfg.ini` |
+| --- | --- | --- |
+| Perfil | `0xB6` | `ProAddr` |
+| Tabela RGB | `0xB8` | `RgbTabAddr` |
+| Jogo | `0xBC` | `GameAddr` |
+| Teclas | `0xD4` | `KeyAddr` |
+| Macros | `0xDC`, `0xE0`, `0xE4`, `0xE8` | fixo em `FUN_0040d3d0` |
+
+## Ordem de gravação do app (`FUN_0040d3d0`, "ApplySetting")
+Escolhida por flags. Cada gravação é seguida de `Sleep(0x32)`.
+1. LED por tecla (bits `0x10`, `0x08` ou `0x04`): `cmd 9` em `GameAddr` e `GameAddr+4`.
+2. Teclas (bit `0x01`): macros (`cmd 5`) e depois a matriz (`cmd 4`).
+3. Perfil (bit `0x02`): `cmd 3` (`FUN_00445600`), depois `Sleep(0x14)`.
+
+## Matriz de teclas (`FUN_0040cea0`, `FUN_0040c2c0`)
+- 132 entradas (`0x84`) de 4 bytes. Entradas acima dessa faixa guardam funções
+  compostas: uma entrada com byte 0 igual a `02` aponta para a extra em
+  `0x84 + byte 3`.
+- Macro: o byte 3 recebe `buffer_id - 1` (de 1 a `0x20`); `MacroBufferNum=0x20`,
+  `MacroBufferSize=0x80` bytes por buffer.
+- Códigos já mapeados em `FUN_0040c2c0` (byte 0 = tipo):
+  - tipo `04`, mídia (uso de consumidor): Play/Pausa `CD`, Parar `B7`, Anterior `B6`,
+    Próxima `B5`, Volume+ `E9`, Volume- `EA`, Mudo `E2`, Mídia `0183`.
+  - tipo `06`, modificadores: `E0` a `E6` no byte 3.
+
+## LED
+- 22 modos (21 efeitos e "desligado"), descritos em `LedOpt1` a `LedOpt22` do
+  `Cfg.ini` (índice, código do efeito e flags de velocidade, cor e direção).
+- Cor por tecla: 3 planos (R, G, B) de `0x7E` bytes por grupo, `0x17A` bytes por
+  grupo, até 10 grupos (`FUN_0040d3d0`). Modo jogo usa 5 grupos (`0x762` bytes em
+  2 páginas).
+- Perfil, bytes 0x3E e 0x3F: marca `5A A5` (`FUN_0040d260`).
+
+## Funções do app oficial (inventário para a paridade)
+Conforme `text.xml` e o código: configuração de teclas, editor de macros (gravar,
+atraso automático, laços), mídia, perfis (criar, renomear, apagar, exportar,
+importar, programa associado), 22 modos de LED com cor, velocidade, brilho e
+direção, modo jogo (5 grupos de cor), modo música (10 modos, report `08`), reset
+de tecla e restauração, idioma.
+
+## Em aberto (não gravar até fechar)
+- Campos do bloco de perfil de 136 bytes (modo, velocidade, brilho, cor, perfil
+  ativo). Parser em `FUN_0040d260` e `FUN_0043ef00`.
+- Codificação completa das entradas da matriz (tipo `01`, `02`, `05`) e tabela das
+  teclas físicas para posição da matriz.
+- Formato dos 0x80 bytes de um buffer de macro (`FUN_0040c9f0`).
+- Efeito físico de cada gravação: precisa do teclado e confirmação humana.
