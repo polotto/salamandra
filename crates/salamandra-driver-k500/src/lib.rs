@@ -445,7 +445,9 @@ impl Role {
     pub fn from_feature_len(len: usize) -> Option<Self> {
         match len {
             0x408 => Some(Self::Data),
-            6 => Some(Self::Command),
+            // 6 no oficial (`FUN_00444ed0`); as consultas enviam 7 ou 9 bytes, então
+            // aceita de 6 a 9 até conferir o descritor real do teclado.
+            6..=9 => Some(Self::Command),
             0x17E => Some(Self::Music),
             _ => None,
         }
@@ -522,6 +524,8 @@ mod descriptor_tests {
         assert_eq!(Role::from_feature_len(0x408), Some(Role::Data));
         assert_eq!(Role::from_feature_len(6), Some(Role::Command));
         assert_eq!(Role::from_feature_len(0x17E), Some(Role::Music));
+        assert_eq!(Role::from_feature_len(7), Some(Role::Command));
+        assert_eq!(Role::from_feature_len(9), Some(Role::Command));
         assert_eq!(Role::from_feature_len(3), None);
     }
 

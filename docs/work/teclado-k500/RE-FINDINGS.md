@@ -101,3 +101,9 @@ de tecla e restauração, idioma.
   teclas físicas para posição da matriz.
 - Formato dos 0x80 bytes de um buffer de macro (`FUN_0040c9f0`).
 - Efeito físico de cada gravação: precisa do teclado e confirmação humana.
+
+## Leitura pelo Salamandra (`salamandra k500 info`)
+Só lê: assinatura (`0x81`), perfil (`0x83`, página `0xB6`) e matriz (`0x84`, página `0xD4`).
+As interfaces HID são escolhidas pelo maior Feature Report do descritor: `0x408` dados,
+6 a 9 comandos (o oficial usa 6, as consultas enviam 7 ou 9; conferir no teclado) e `0x17E`
+música. Nada disso foi testado no teclado físico: o primeiro resultado real fecha esses números.

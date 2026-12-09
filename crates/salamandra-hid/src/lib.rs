@@ -180,6 +180,7 @@ impl K500Transport {
         use salamandra_driver_k500::{feature_report_len, Role, PRODUCT_ID, USAGE_PAGE, VENDOR_ID};
         let api = HidApi::new().map_err(io)?;
         let (mut command, mut data) = (None, None);
+        let mut last_error: Option<String> = None;
         for info in api.device_list() {
             if info.vendor_id() != VENDOR_ID
                 || info.product_id() != PRODUCT_ID
@@ -187,12 +188,20 @@ impl K500Transport {
             {
                 continue;
             }
-            let Ok(device) = info.open_device(&api) else {
-                continue;
+            let device = match info.open_device(&api) {
+                Ok(d) => d,
+                Err(e) => {
+                    last_error = Some(format!("abrir: {e}"));
+                    continue;
+                }
             };
             let mut descriptor = [0u8; 4096];
-            let Ok(n) = device.get_report_descriptor(&mut descriptor) else {
-                continue;
+            let n = match device.get_report_descriptor(&mut descriptor) {
+                Ok(n) => n,
+                Err(e) => {
+                    last_error = Some(format!("descritor: {e}"));
+                    continue;
+                }
             };
             match Role::from_feature_len(feature_report_len(&descriptor[..n])) {
                 Some(Role::Command) if command.is_none() => command = Some(device),
@@ -202,10 +211,16 @@ impl K500Transport {
         }
         match (command, data) {
             (Some(command), Some(data)) => Ok(Self { command, data }),
-            (None, None) => Err(Error::NotFound),
-            _ => Err(Error::Io(
-                "o teclado foi achado, mas não as duas interfaces de configuração".into(),
-            )),
+            (None, None) if last_error.is_none() => Err(Error::NotFound),
+            _ => Err(Error::Io(format!(
+                "o teclado foi achado, mas não as duas interfaces de configuração{}{}",
+                last_error.map_or(String::new(), |e| format!(" ({e})")),
+                if cfg!(target_os = "linux") {
+                    ". No Linux, instale a regra udev do projeto."
+                } else {
+                    ""
+                }
+            ))),
         }
     }
 
