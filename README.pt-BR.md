@@ -116,7 +116,9 @@ Os instaladores não são assinados, então o sistema avisa na primeira vez:
   O app é assinado com identificador fixo, então a permissão de Acessibilidade
   sobrevive a novos builds. Ao atualizar de um build anterior a esta correção,
   remova o Salamandra de Privacidade e Segurança > Acessibilidade com o botão − e
-  adicione de novo uma vez.
+  adicione de novo uma vez. O mesmo vale uma vez para a troca de
+  `com.polotto.salamandra` por `dev.polotto.salamandra`; o app leva suas
+  configurações salvas.
 - **Linux**: o `.deb` já instala a regra udev.
 
 ### Linha de comando e servidor MCP

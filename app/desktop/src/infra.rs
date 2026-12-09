@@ -75,7 +75,29 @@ pub fn config_dir() -> PathBuf {
     } else {
         var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"))
     };
-    base.join("com.polotto.salamandra")
+    base.join(APP_ID)
+}
+
+/// Identificador do app, o domínio do dono na ordem inversa.
+const APP_ID: &str = "dev.polotto.salamandra";
+/// Nome da pasta de configuração antes da troca de domínio.
+const OLD_APP_ID: &str = "com.polotto.salamandra";
+
+/// Leva a configuração da pasta com o domínio antigo para a nova, uma única vez.
+/// Não mexe em nada se a nova já existe ou se a antiga não existe.
+pub fn migrate_config_dir() {
+    let new = config_dir();
+    let old = new.with_file_name(OLD_APP_ID);
+    if let Err(e) = migrate(&old, &new) {
+        eprintln!("configuração: não consegui trazer a pasta antiga: {e}");
+    }
+}
+
+fn migrate(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<()> {
+    if new.exists() || !old.is_dir() {
+        return Ok(());
+    }
+    std::fs::rename(old, new)
 }
 
 /// Apps instalados, para a tela sugerir em "Abrir app".
@@ -109,6 +131,34 @@ pub fn installed_apps() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migration_moves_the_old_folder_once_and_never_overwrites() {
+        let root = std::env::temp_dir().join(format!("salamandra-migrate-{}", std::process::id()));
+        let (old, new) = (root.join("old"), root.join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("keyboard.json"), "antigo").unwrap();
+        migrate(&old, &new).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(new.join("keyboard.json")).unwrap(),
+            "antigo"
+        );
+        assert!(!old.exists());
+        // Com a nova já criada, uma pasta antiga que reapareça não a sobrescreve.
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("keyboard.json"), "outro").unwrap();
+        migrate(&old, &new).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(new.join("keyboard.json")).unwrap(),
+            "antigo"
+        );
+        // Sem pasta antiga, não faz nada.
+        std::fs::remove_dir_all(&old).unwrap();
+        std::fs::remove_dir_all(&new).unwrap();
+        migrate(&old, &new).unwrap();
+        assert!(!new.exists());
+        std::fs::remove_dir_all(root).ok();
+    }
 
     #[test]
     fn write_replaces_the_file_and_leaves_no_temp_behind() {
