@@ -21,21 +21,26 @@ export const presets: Preset[] = [
   },
   {
     id: "windows",
-    label: "Janelas, estilo Omarchy",
+    label: "Janelas, estilo Omarchy (H J K L)",
     bindings: [
-      ...(["left", "right", "up", "down"] as const).flatMap((side) => {
-        const name = side[0].toUpperCase() + side.slice(1);
-        return [
-          hyper(side, builtin(`WindowFocus${name}` as Builtin)),
-          hyper(side, builtin(`WindowMove${name}` as Builtin), ["Shift"]),
-        ];
-      }),
+      // Estilo vim: H esquerda, J baixo, K cima, L direita.
+      ...(
+        [
+          ["h", "Left"],
+          ["j", "Down"],
+          ["k", "Up"],
+          ["l", "Right"],
+        ] as const
+      ).flatMap(([key, name]) => [
+        hyper(key, builtin(`WindowFocus${name}` as Builtin)),
+        hyper(key, builtin(`WindowMove${name}` as Builtin), ["Shift"]),
+      ]),
       hyper("=", builtin("WindowWider")),
       hyper("-", builtin("WindowNarrower")),
       hyper("=", builtin("WindowTaller"), ["Shift"]),
       hyper("-", builtin("WindowShorter"), ["Shift"]),
       hyper("f", builtin("WindowMaximize")),
-      hyper("right", builtin("WindowNextScreen"), ["Shift", "Alt"]),
+      hyper("l", builtin("WindowNextScreen"), ["Shift", "Alt"]),
     ],
   },
 ];

@@ -150,7 +150,7 @@ const en: Record<string, string> = {
   "Adicionar atalhos prontos": "Add ready-made shortcuts",
   "Adicionar atalhos prontos...": "Add ready-made shortcuts...",
   "Busca (Hyper + Espaço)": "Search (Hyper + Space)",
-  "Janelas, estilo Omarchy": "Windows, Omarchy style",
+  "Janelas, estilo Omarchy (H J K L)": "Windows, Omarchy style (H J K L)",
   "Há atalhos com Hyper, mas o Hyper está desligado.": "Some shortcuts use Hyper, but Hyper is off.",
   "Nenhum atalho ainda. Adicione um ou use os atalhos prontos.": "No shortcuts yet. Add one or use the ready-made ones.",
   "Quando apertar": "When pressed",
