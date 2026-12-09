@@ -88,6 +88,7 @@ it with the mouse on that system. If you did, tell us in an issue.
 | Macros: 15, up to 63 actions, keyboard recording with real timing, editing | done |
 | Save and load profile to a file, backup, restore, factory reset | done |
 | Tray icon and on screen notices from the mouse (profile, DPI, polling) | done |
+| Start with the system, hidden in the tray (About tab) | done |
 | Pointer speed, acceleration and double click (system settings) | to do |
 
 The full list, with where each feature lives in the mouse, is in

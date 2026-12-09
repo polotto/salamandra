@@ -32,6 +32,19 @@
     });
   });
 
+  let autostart = $state(false);
+  api.autostartEnabled().then((on) => (autostart = on)).catch(() => {});
+  async function toggleAutostart(on: boolean) {
+    try {
+      await api.setAutostart(on);
+      autostart = on;
+      app.error = null;
+    } catch (e) {
+      autostart = !on;
+      app.error = String(e);
+    }
+  }
+
   let version = $state("");
   api.appVersion().then((v) => (version = v));
 
@@ -151,6 +164,14 @@
             </p>
           {/if}
           <p class="muted">{t("Projeto independente, sem vínculo com a Redragon. Licença MIT.")}</p>
+        </div>
+        <div class="card">
+          <h3>{t("Iniciar com o sistema")}</h3>
+          <label class="inline">
+            <input type="checkbox" checked={autostart} onchange={(e) => toggleAutostart(e.currentTarget.checked)} />
+            {t("Abrir o Salamandra ao entrar no sistema")}
+          </label>
+          <p class="muted">{t("Ele abre escondido na bandeja e já aplica seus atalhos.")}</p>
         </div>
         <div class="card">
           <h3>{t("Backup do mouse")}</h3>

@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod assets;
+mod autostart;
 mod commands;
 mod dialogs;
 mod infra;
@@ -42,8 +43,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoopBuilder::<UserEvent>::with_user_event().build();
     forward_menu_events(events.create_proxy());
 
+    // `--hidden`: abre só na bandeja (usado ao iniciar com o sistema).
+    let hidden = std::env::args().any(|a| a == autostart::HIDDEN_FLAG);
     let window = WindowBuilder::new()
         .with_title("Salamandra")
+        .with_visible(!hidden)
         .with_inner_size(tao::dpi::LogicalSize::new(1100.0, 760.0))
         .with_min_inner_size(tao::dpi::LogicalSize::new(900.0, 600.0))
         .build(&events)?;
