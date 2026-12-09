@@ -1,0 +1,356 @@
+//! Teclado Machenike K500-B94 (`258a:0049`, chip Sino Wealth).
+//!
+//! Protocolo do software oficial (`KeyboardDrv.exe`, modelo "K500-B94 Wired Keyboard"),
+//! todo por Feature Report na interface vendor (usage page `0xFF00`):
+//! - report `05`: comando curto (consulta);
+//! - report `06`: dados, `0x407` bytes depois do ID (envio e resposta).
+//!
+//! Cada fato cita a função de origem (endereços do `KeyboardDrv.exe`). Detalhes em
+//! `docs/work/teclado-k500/RE-FINDINGS.md`.
+//!
+//! Esta camada ainda não tem transporte HID nem CLI: só a API sobre [`Transport`].
+//! As funções `*_report` de gravação só montam o pacote e recusam páginas que o
+//! oficial não usa. Nada grava no teclado até haver teste no físico.
+//! Sem retentativa: o oficial tenta 3 vezes com `Sleep(200)` (`FUN_004452a0`), o que
+//! entra junto com o transporte real.
+
+use crate::{packet::hex, Error, Transport};
+use std::time::Duration;
+
+pub const VENDOR_ID: u16 = 0x258A;
+pub const PRODUCT_ID: u16 = 0x0049;
+/// Interface de configuração do teclado (`FUN_00444ed0` abre `0xFF00`).
+pub const USAGE_PAGE: u16 = 0xFF00;
+
+/// Assinatura do modelo (`PSD=2,0,0,0,0,28` no `Cfg.ini`, conferida em `FUN_00444ed0`).
+pub const SIGNATURE: [u8; 6] = [2, 0, 0, 0, 0, 28];
+
+/// Report de comando curto (`FUN_004454d0`: `05 81 ...`).
+pub const REPORT_COMMAND: u8 = 0x05;
+/// Report de dados (`FUN_004452a0`, `FUN_00445210`).
+pub const REPORT_DATA: u8 = 0x06;
+/// Bytes depois do report ID no report de dados (`HidD_SetFeature(..., 0x408)`).
+pub const DATA_PAYLOAD: usize = 0x407;
+/// Cabeçalho dentro do payload: 7 bytes, dados a partir do offset 7. A matriz de teclas
+/// usa `cmd page 00 40 00 00 00` (`FUN_004458e0`); o perfil usa `cmd page` e zeros
+/// (`FUN_00445600`).
+pub const HEADER_LEN: usize = 7;
+
+/// Consulta a assinatura (`FUN_004454d0`).
+pub const CMD_SIGNATURE: u8 = 0x81;
+/// Lê o bloco de perfil (136 bytes) da página informada (`FUN_00445700`).
+pub const CMD_READ_PROFILE: u8 = 0x83;
+/// Lê a matriz de teclas (1024 bytes) (`FUN_00445a00`).
+pub const CMD_READ_KEYS: u8 = 0x84;
+/// Grava o bloco de perfil (`FUN_00445600`).
+pub const CMD_WRITE_PROFILE: u8 = 0x03;
+/// Grava a matriz de teclas (`FUN_004458e0`).
+pub const CMD_WRITE_KEYS: u8 = 0x04;
+
+/// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
+/// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
+pub mod page {
+    pub const PROFILE: u8 = 0xB6;
+    pub const RGB_TABLE: u8 = 0xB8;
+    pub const GAME: u8 = 0xBC;
+    pub const KEYS: u8 = 0xD4;
+}
+
+/// Bloco de perfil: `0x22` dwords (`FUN_00445700`).
+pub const PROFILE_LEN: usize = 0x22 * 4;
+/// Matriz de teclas: `0x100` dwords (`FUN_00445a00`), `0x84` teclas de 4 bytes
+/// mais entradas extras (`FUN_0040cea0`).
+pub const KEY_MATRIX_LEN: usize = 0x100 * 4;
+/// Teclas na matriz (`MaxEftKeyIndex=0x84`).
+pub const KEY_SLOTS: usize = 0x84;
+
+/// Pausa entre pedir e ler a resposta (`Sleep(0x14)` em `FUN_00445700`).
+const READ_DELAY: Duration = Duration::from_millis(20);
+
+/// Pedido curto: `05 cmd arg 00 00 00 00` (7 bytes, `FUN_00445700`).
+pub fn query_report(cmd: u8, arg: u8) -> [u8; 7] {
+    [REPORT_COMMAND, cmd, arg, 0, 0, 0, 0]
+}
+
+/// Pedido da assinatura: `05 81` e zeros, 9 bytes (`FUN_004454d0`).
+pub fn signature_report() -> [u8; 9] {
+    let mut r = [0u8; 9];
+    r[0] = REPORT_COMMAND;
+    r[1] = CMD_SIGNATURE;
+    r
+}
+
+/// Grava o bloco de perfil: `06 03 page 00 00 00 00 00` + 136 bytes (`FUN_00445600`).
+pub fn write_profile_report(page: u8, block: &[u8]) -> Result<Vec<u8>, Error> {
+    check_page(page, page::PROFILE)?;
+    check_len("perfil", block, PROFILE_LEN)?;
+    let mut r = vec![0u8; 1 + DATA_PAYLOAD];
+    r[0] = REPORT_DATA;
+    r[1] = CMD_WRITE_PROFILE;
+    r[2] = page;
+    r[1 + HEADER_LEN..1 + HEADER_LEN + PROFILE_LEN].copy_from_slice(block);
+    Ok(r)
+}
+
+/// Grava a matriz de teclas: `06 04 page 00 40 00 00 00` + 1024 bytes (`FUN_004458e0`).
+pub fn write_keys_report(page: u8, matrix: &[u8]) -> Result<Vec<u8>, Error> {
+    check_page(page, page::KEYS)?;
+    check_len("matriz de teclas", matrix, KEY_MATRIX_LEN)?;
+    let mut r = vec![0u8; 1 + DATA_PAYLOAD];
+    r[0] = REPORT_DATA;
+    r[1] = CMD_WRITE_KEYS;
+    r[2] = page;
+    r[4] = 0x40;
+    r[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].copy_from_slice(matrix);
+    Ok(r)
+}
+
+/// Só as páginas que o oficial usa (`docs/work/teclado-k500/RE-FINDINGS.md`).
+fn check_page(page: u8, allowed: u8) -> Result<(), Error> {
+    if page == allowed {
+        Ok(())
+    } else {
+        Err(Error::Invalid(format!(
+            "página {page:#04X} não é usada pelo oficial aqui (esperava {allowed:#04X})"
+        )))
+    }
+}
+
+fn check_len(what: &str, data: &[u8], want: usize) -> Result<(), Error> {
+    if data.len() == want {
+        Ok(())
+    } else {
+        Err(Error::Invalid(format!(
+            "{what}: esperava {want} bytes, veio {}",
+            data.len()
+        )))
+    }
+}
+
+/// Teclado K500-B94 sobre um [`Transport`].
+pub struct Keyboard<T: Transport> {
+    transport: T,
+    pub read_delay: Duration,
+}
+
+impl<T: Transport> Keyboard<T> {
+    pub fn new(transport: T) -> Self {
+        Self {
+            transport,
+            read_delay: READ_DELAY,
+        }
+    }
+
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+
+    /// Lê os 6 bytes de assinatura e confere com [`SIGNATURE`].
+    pub fn signature(&mut self) -> Result<[u8; 6], Error> {
+        self.transport.set_feature(&signature_report())?;
+        std::thread::sleep(self.read_delay);
+        let r = self.transport.get_feature(REPORT_COMMAND, 7)?;
+        if r.len() < 7 || r[0] != REPORT_COMMAND {
+            return Err(Error::BadResponse(r));
+        }
+        let mut sig = [0u8; 6];
+        sig.copy_from_slice(&r[1..7]);
+        Ok(sig)
+    }
+
+    /// `true` se a assinatura é a do K500-B94.
+    pub fn is_k500(&mut self) -> Result<bool, Error> {
+        Ok(self.signature()? == SIGNATURE)
+    }
+
+    /// Bloco de perfil de 136 bytes da página (normalmente [`page::PROFILE`]).
+    pub fn read_profile(&mut self, page: u8) -> Result<Vec<u8>, Error> {
+        check_page(page, page::PROFILE)?;
+        self.read_page(CMD_READ_PROFILE, page, PROFILE_LEN)
+    }
+
+    /// Matriz de teclas de 1024 bytes da página (normalmente [`page::KEYS`]).
+    pub fn read_keys(&mut self, page: u8) -> Result<Vec<u8>, Error> {
+        check_page(page, page::KEYS)?;
+        self.read_page(CMD_READ_KEYS, page, KEY_MATRIX_LEN)
+    }
+
+    fn read_page(&mut self, cmd: u8, page: u8, len: usize) -> Result<Vec<u8>, Error> {
+        self.transport.set_feature(&query_report(cmd, page))?;
+        std::thread::sleep(self.read_delay);
+        let r = self.transport.get_feature(REPORT_DATA, 1 + DATA_PAYLOAD)?;
+        if r.len() < 1 + HEADER_LEN + len || r[0] != REPORT_DATA || r[1] != cmd {
+            return Err(Error::BadResponse(r.into_iter().take(16).collect()));
+        }
+        Ok(r[1 + HEADER_LEN..1 + HEADER_LEN + len].to_vec())
+    }
+}
+
+/// Texto curto da assinatura, para uso futuro no CLI.
+pub fn describe_signature(sig: &[u8; 6]) -> String {
+    let verdict = if *sig == SIGNATURE {
+        "K500-B94"
+    } else {
+        "assinatura desconhecida"
+    };
+    format!("{} ({verdict})", hex(sig))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Teclado de mentira: guarda as páginas e responde como o oficial espera.
+    struct FakeKb {
+        signature: [u8; 6],
+        profile: Vec<u8>,
+        keys: Vec<u8>,
+        pending: Vec<u8>,
+        sent: Vec<Vec<u8>>,
+        echo: Option<u8>,
+        bad_signature_id: bool,
+    }
+
+    impl FakeKb {
+        fn new() -> Self {
+            Self {
+                signature: SIGNATURE,
+                profile: (0..PROFILE_LEN).map(|i| i as u8).collect(),
+                keys: (0..KEY_MATRIX_LEN).map(|i| (i * 3) as u8).collect(),
+                pending: vec![],
+                sent: vec![],
+                echo: None,
+                bad_signature_id: false,
+            }
+        }
+    }
+
+    impl Transport for FakeKb {
+        fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
+            self.sent.push(report.to_vec());
+            match (report[0], report[1]) {
+                (REPORT_COMMAND, CMD_SIGNATURE) => {
+                    let id = if self.bad_signature_id {
+                        0x09
+                    } else {
+                        REPORT_COMMAND
+                    };
+                    self.pending = [&[id][..], &self.signature].concat();
+                }
+                (REPORT_COMMAND, cmd @ (CMD_READ_PROFILE | CMD_READ_KEYS)) => {
+                    let mut r = vec![0u8; 1 + DATA_PAYLOAD];
+                    r[0] = REPORT_DATA;
+                    r[1] = self.echo.unwrap_or(cmd);
+                    r[2] = report[2];
+                    let data = if cmd == CMD_READ_PROFILE {
+                        &self.profile
+                    } else {
+                        &self.keys
+                    };
+                    r[1 + HEADER_LEN..1 + HEADER_LEN + data.len()].copy_from_slice(data);
+                    self.pending = r;
+                }
+                _ => {}
+            }
+            Ok(())
+        }
+
+        fn get_feature(&mut self, _id: u8, size: usize) -> Result<Vec<u8>, Error> {
+            let mut r = self.pending.clone();
+            r.resize(size.max(r.len()), 0);
+            Ok(r)
+        }
+    }
+
+    fn keyboard() -> Keyboard<FakeKb> {
+        let mut k = Keyboard::new(FakeKb::new());
+        k.read_delay = Duration::ZERO;
+        k
+    }
+
+    #[test]
+    fn query_matches_official_bytes() {
+        // FUN_00445700: byte 0 = 5, byte 1 = 0x83, byte 2 = página, resto zero, 7 bytes.
+        assert_eq!(query_report(0x83, 0xB6), [5, 0x83, 0xB6, 0, 0, 0, 0]);
+        assert_eq!(query_report(0x84, 0xD4), [5, 0x84, 0xD4, 0, 0, 0, 0]);
+        // FUN_004454d0: `05 81` e 9 bytes no total.
+        assert_eq!(signature_report(), [5, 0x81, 0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn profile_write_has_official_layout() {
+        let block = vec![0xAB; PROFILE_LEN];
+        let r = write_profile_report(page::PROFILE, &block).unwrap();
+        assert_eq!(r.len(), 0x408);
+        assert_eq!(&r[..8], &[6, 3, 0xB6, 0, 0, 0, 0, 0]);
+        assert_eq!(&r[8..8 + PROFILE_LEN], &block[..]);
+        assert!(r[8 + PROFILE_LEN..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn key_write_has_official_layout() {
+        let matrix = vec![0xCD; KEY_MATRIX_LEN];
+        let r = write_keys_report(page::KEYS, &matrix).unwrap();
+        assert_eq!(r.len(), 0x408);
+        assert_eq!(&r[..8], &[6, 4, 0xD4, 0, 0x40, 0, 0, 0]);
+        assert_eq!(&r[8..8 + KEY_MATRIX_LEN], &matrix[..]);
+    }
+
+    #[test]
+    fn unknown_pages_are_refused() {
+        assert!(write_profile_report(0x00, &[0; PROFILE_LEN]).is_err());
+        assert!(write_keys_report(page::PROFILE, &[0; KEY_MATRIX_LEN]).is_err());
+        let mut k = keyboard();
+        assert!(k.read_profile(page::KEYS).is_err());
+        assert!(k.read_keys(0x10).is_err());
+        assert!(k.transport().sent.is_empty());
+    }
+
+    #[test]
+    fn write_rejects_wrong_size() {
+        assert!(write_profile_report(page::PROFILE, &[0; 10]).is_err());
+        assert!(write_keys_report(page::KEYS, &[0; 10]).is_err());
+    }
+
+    #[test]
+    fn reads_signature_and_pages() {
+        let mut k = keyboard();
+        assert!(k.is_k500().unwrap());
+        let profile = k.read_profile(page::PROFILE).unwrap();
+        assert_eq!(profile.len(), PROFILE_LEN);
+        assert_eq!(profile[5], 5);
+        let keys = k.read_keys(page::KEYS).unwrap();
+        assert_eq!(keys.len(), KEY_MATRIX_LEN);
+        assert_eq!(keys[2], 6);
+        // Só pedidos de leitura saem; nada de gravação.
+        assert!(k.transport().sent.iter().all(|r| r[0] == REPORT_COMMAND));
+    }
+
+    #[test]
+    fn wrong_signature_is_not_a_k500() {
+        let mut k = keyboard();
+        k.transport.signature = [9, 9, 9, 9, 9, 9];
+        assert!(!k.is_k500().unwrap());
+    }
+
+    #[test]
+    fn wrong_signature_report_id_is_bad_response() {
+        let mut k = keyboard();
+        k.transport.bad_signature_id = true;
+        assert!(matches!(k.signature(), Err(Error::BadResponse(_))));
+    }
+
+    #[test]
+    fn wrong_echo_is_bad_response() {
+        let mut k = keyboard();
+        k.transport.echo = Some(0x99);
+        assert!(matches!(
+            k.read_profile(page::PROFILE),
+            Err(Error::BadResponse(_))
+        ));
+        assert!(matches!(
+            k.read_keys(page::KEYS),
+            Err(Error::BadResponse(_))
+        ));
+    }
+}
