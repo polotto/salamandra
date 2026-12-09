@@ -12,7 +12,7 @@ com a função de origem. Atualizado em 09/12/2026.
 | --- | --- | --- |
 | VID:PID | `258a:0049` (Sino Wealth) | `Cfg.ini` (`VID`, `PID`) |
 | Interface | usage page `0xFF00` (config), `0x0C` (mídia) | `FUN_00444ed0` |
-| Assinatura | `02 00 00 00 00 28` | `Cfg.ini` (`PSD`), `FUN_00444ed0` |
+| Assinatura | `02 00 00 00 00 1C` (o `Cfg.ini` escreve `PSD=2,0,0,0,0,28` em decimal; confirmar no teclado) | `Cfg.ini` (`PSD`), `FUN_00444ed0` |
 | Versão do firmware | `HidD_GetAttributes`, campo de versão | `FUN_00444ed0` |
 | Teclas | 104 (`Layout=0x68`), matriz de 0x84 posições | `Cfg.ini`, `FUN_0040cea0` |
 

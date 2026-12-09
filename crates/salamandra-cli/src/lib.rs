@@ -16,6 +16,7 @@ uso: salamandra <comando>
 
   --model <id>                         escolhe o modelo quando há mais de um mouse (ou SALAMANDRA_MODEL)
   devices                              lista os dispositivos conectados e o que cada um faz
+  k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
   led <perfil> <RRGGBB> [modo] [vel]   modo: steady, breathing, flash, off (M908 Impact: + rainbow, wave, alternating, reactive); vel 1-8
@@ -372,11 +373,45 @@ pub fn run(args: &[String]) -> Result<String, Error> {
     if cmd == "events" {
         return Err(invalid("events só funciona no terminal"));
     }
+    if cmd == "k500" {
+        return match a.as_slice() {
+            ["info"] => k500_info(salamandra_hid::K500Transport::open()?),
+            _ => Err(invalid("uso: salamandra k500 info")),
+        };
+    }
     if cmd == "devices" {
         return devices();
     }
     let mut mouse = salamandra_hid::open_model(model.as_deref().or(env_model.as_deref()))?;
     execute(&mut mouse, cmd, &a)
+}
+
+/// Só leitura: assinatura, perfil e matriz de teclas do K500-B94.
+pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
+    use salamandra_driver_k500::{describe_signature, page, Keyboard};
+    let mut kb = Keyboard::new(transport);
+    let sig = kb.signature()?;
+    let mut out = String::new();
+    say!(out, "assinatura: {}", describe_signature(&sig));
+    if !kb.is_k500()? {
+        say!(out, "não é um K500-B94: nada mais foi lido");
+        return Ok(out);
+    }
+    say!(
+        out,
+        "perfil (0x{:02x}): {}",
+        page::PROFILE,
+        salamandra_driver_redragon::packet::hex(&kb.read_profile(page::PROFILE)?)
+    );
+    let keys = kb.read_keys(page::KEYS)?;
+    say!(
+        out,
+        "matriz de teclas (0x{:02x}): {} bytes, {} bytes não nulos",
+        page::KEYS,
+        keys.len(),
+        keys.iter().filter(|b| **b != 0).count()
+    );
+    Ok(out)
 }
 
 /// Dispositivos conectados, de todos os drivers compilados.
@@ -824,5 +859,59 @@ mod device_tests {
             format_devices(&[]),
             "nenhum dispositivo suportado conectado\n"
         );
+    }
+}
+
+#[cfg(test)]
+mod k500_tests {
+    use super::*;
+
+    struct Fake {
+        last: Vec<u8>,
+        signature: [u8; 6],
+    }
+
+    impl Transport for Fake {
+        fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
+            self.last = report.to_vec();
+            Ok(())
+        }
+
+        fn get_feature(&mut self, id: u8, size: usize) -> Result<Vec<u8>, Error> {
+            let mut r = vec![0u8; size];
+            r[0] = id;
+            if id == 5 {
+                r[1..7].copy_from_slice(&self.signature);
+            } else {
+                r[1] = self.last[1];
+                r[8] = 0xAB;
+            }
+            Ok(r)
+        }
+    }
+
+    #[test]
+    fn info_reads_and_never_writes_data() {
+        let fake = Fake {
+            last: vec![],
+            signature: [2, 0, 0, 0, 0, 28],
+        };
+        let text = k500_info(fake).unwrap();
+        assert!(text.contains("perfil (0xb6): ab"), "{text}");
+        assert!(
+            text.contains("matriz de teclas (0xd4): 1024 bytes"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn info_stops_on_an_unknown_signature() {
+        let fake = Fake {
+            last: vec![],
+            signature: [9, 9, 9, 9, 9, 9],
+        };
+        let text = k500_info(fake).unwrap();
+        assert!(text.contains("não é um K500-B94"), "{text}");
+        assert!(!text.contains("perfil"));
     }
 }
