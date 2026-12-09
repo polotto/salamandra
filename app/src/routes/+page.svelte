@@ -34,13 +34,15 @@
 
   let autostart = $state(false);
   api.autostartEnabled().then((on) => (autostart = on)).catch(() => {});
-  async function toggleAutostart(on: boolean) {
+  async function toggleAutostart(box: HTMLInputElement) {
+    const on = box.checked;
     try {
       await api.setAutostart(on);
       autostart = on;
       app.error = null;
     } catch (e) {
-      autostart = !on;
+      // O estado não mudou, então o Svelte não redesenha: desfaz a marca na mão.
+      box.checked = autostart;
       app.error = String(e);
     }
   }
@@ -168,7 +170,7 @@
         <div class="card">
           <h3>{t("Iniciar com o sistema")}</h3>
           <label class="autostart">
-            <input type="checkbox" checked={autostart} onchange={(e) => toggleAutostart(e.currentTarget.checked)} />
+            <input type="checkbox" checked={autostart} onchange={(e) => toggleAutostart(e.currentTarget)} />
             {t("Abrir o Salamandra ao entrar no sistema")}
           </label>
           <p class="muted">{t("Ele abre escondido na bandeja e já aplica seus atalhos.")}</p>
