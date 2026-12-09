@@ -29,7 +29,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    padding: 1px 7px;
+    padding: 1px 6px;
     font-size: 12px;
     border: 1px solid var(--border);
     border-radius: 6px;

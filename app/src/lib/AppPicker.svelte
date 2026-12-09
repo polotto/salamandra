@@ -56,12 +56,12 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    flex: 1;
+    flex: 1 1 140px;
     min-width: 0;
   }
   input {
-    flex: 1;
-    min-width: 140px;
+    flex: 1 1 100px;
+    min-width: 0;
   }
   .warn {
     color: var(--error);

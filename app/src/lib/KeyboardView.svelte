@@ -47,6 +47,7 @@
   });
 
   function add() {
+    message = null;
     store.draft?.bindings.push({ hyper: store.draft.hyper.enabled, modifiers: [], key: "", action: { type: "OpenApp", name: "" } });
   }
 
@@ -165,7 +166,10 @@
                 onchange={(next) => next && (binding.action = next)}
               />
             </div>
-            <button class="remove" aria-label={t("Remover")} title={t("Remover")} onclick={() => config.bindings.splice(i, 1)}>×</button>
+            <button class="remove" aria-label={t("Remover")} title={t("Remover")} onclick={() => {
+                message = null;
+                config.bindings.splice(i, 1);
+              }}>×</button>
           </div>
         {/each}
       </div>
@@ -250,12 +254,13 @@
   .cols,
   .binding {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
-    gap: 6px 12px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 28px;
+    gap: 4px 10px;
   }
   .cols {
     position: sticky;
-    top: -8px;
+    top: 0;
+    z-index: 1;
     background: var(--panel);
     padding: 4px 0;
     font-size: 11px;
@@ -265,7 +270,7 @@
   }
   .binding {
     align-items: start;
-    padding: 8px 0;
+    padding: 6px 0;
     border-bottom: 1px solid var(--border);
   }
   .binding:last-child {
@@ -275,8 +280,13 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 6px;
     min-width: 0;
+  }
+  .line :global(input),
+  .line :global(select) {
+    min-width: 0;
+    max-width: 100%;
   }
   .remove {
     padding: 0;
@@ -290,7 +300,7 @@
     border-color: var(--error);
   }
   /* Janela estreita: um bloco por atalho, com o nome de cada parte. */
-  @container (max-width: 560px) {
+  @container (max-width: 460px) {
     .cols {
       display: none;
     }

@@ -86,7 +86,7 @@
     gap: 6px;
   }
   select {
-    min-width: 110px;
+    min-width: 0;
     max-width: 100%;
   }
   .recording {
