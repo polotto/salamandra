@@ -127,4 +127,4 @@ From the installer profiles, checked against the mouse: 500 Hz, 1 scroll line,
 DPI 1000/2000/4000/8000/12000 all enabled with the active level of profile `p`
 equal to `p`, static LED brightness 2, colors red/blue/green/magenta/yellow.
 Buttons: L, R, M, rapid fire L 3x, DPI+, DPI-, keys 1..0, numeric keypad `+`
-and `-`, scroll up and down. See `crates/salamandra-core/src/defaults.rs`.
+and `-`, scroll up and down. See `crates/salamandra-driver-redragon/src/defaults.rs`.

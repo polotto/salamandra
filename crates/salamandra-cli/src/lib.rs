@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use salamandra_core::buttons::{FireTarget, Modifiers, Shortcut, Special};
-use salamandra_core::defaults::factory_profile_for;
-use salamandra_core::{
+use salamandra_driver_redragon::buttons::{FireTarget, Modifiers, Shortcut, Special};
+use salamandra_driver_redragon::defaults::factory_profile_for;
+use salamandra_driver_redragon::{
     keys, macros, map, ButtonAction, DpiLevel, Error, LedMode, Mouse, PollingRate, Transport,
 };
 use salamandra_hid::HidTransport;
@@ -15,6 +15,7 @@ pub const USAGE: &str = "\
 uso: salamandra <comando>
 
   --model <id>                         escolhe o modelo quando há mais de um mouse (ou SALAMANDRA_MODEL)
+  devices                              lista os dispositivos conectados e o que cada um faz
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
   led <perfil> <RRGGBB> [modo] [vel]   modo: steady, breathing, flash, off (M908 Impact: + rainbow, wave, alternating, reactive); vel 1-8
@@ -334,7 +335,7 @@ fn show<T: Transport>(
 fn edit<T: Transport>(
     mouse: &mut Mouse<T>,
     p: usize,
-    change: impl FnOnce(&mut salamandra_core::Profile) -> Result<(), Error>,
+    change: impl FnOnce(&mut salamandra_driver_redragon::Profile) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let old = mouse.profile(p)?;
     let mut new = old.clone();
@@ -348,7 +349,7 @@ pub fn watch_events() -> Result<(), Error> {
     println!("escutando o mouse (Ctrl+C para sair)");
     loop {
         if let Some(r) = t.read_event(1000)? {
-            println!("{}", salamandra_core::packet::hex(&r));
+            println!("{}", salamandra_driver_redragon::packet::hex(&r));
         }
     }
 }
@@ -371,8 +372,40 @@ pub fn run(args: &[String]) -> Result<String, Error> {
     if cmd == "events" {
         return Err(invalid("events só funciona no terminal"));
     }
+    if cmd == "devices" {
+        return devices();
+    }
     let mut mouse = salamandra_hid::open_model(model.as_deref().or(env_model.as_deref()))?;
     execute(&mut mouse, cmd, &a)
+}
+
+/// Dispositivos conectados, de todos os drivers compilados.
+fn devices() -> Result<String, Error> {
+    let registry = salamandra_drivers::registry();
+    Ok(format_devices(&salamandra_hid::connected_devices(
+        &registry,
+    )?))
+}
+
+fn format_devices(list: &[&salamandra_device::DeviceInfo]) -> String {
+    if list.is_empty() {
+        return "nenhum dispositivo suportado conectado\n".to_string();
+    }
+    let mut out = String::new();
+    for d in list {
+        let caps: Vec<&str> = d.capabilities.iter().map(|c| c.as_str()).collect();
+        let _ = writeln!(
+            out,
+            "{} [{}] {:04x}:{:04x} {}: {}",
+            d.model,
+            d.kind.as_str(),
+            d.vendor_id,
+            d.product_id,
+            d.name,
+            caps.join(", ")
+        );
+    }
+    out
 }
 
 /// Executa um comando num mouse já aberto (os testes usam um transporte falso).
@@ -636,8 +669,8 @@ mod tests {
         assert_eq!(SPECIAL.len(), Special::ALL.len());
     }
 
-    fn fake() -> Mouse<salamandra_core::fake::MemoryTransport> {
-        let mut m = Mouse::new(salamandra_core::fake::MemoryTransport::default());
+    fn fake() -> Mouse<salamandra_driver_redragon::fake::MemoryTransport> {
+        let mut m = Mouse::new(salamandra_driver_redragon::fake::MemoryTransport::default());
         m.session_delay = std::time::Duration::ZERO;
         // Memória zerada não tem clique esquerdo e o Salamandra se recusa a gravar assim.
         execute(&mut m, "reset", &["all"]).unwrap();
@@ -645,10 +678,10 @@ mod tests {
         m
     }
 
-    fn cobra() -> Mouse<salamandra_core::fake::MemoryTransport> {
+    fn cobra() -> Mouse<salamandra_driver_redragon::fake::MemoryTransport> {
         let mut m = Mouse::with_spec(
-            salamandra_core::fake::MemoryTransport::default(),
-            &salamandra_core::spec::M711_COBRA,
+            salamandra_driver_redragon::fake::MemoryTransport::default(),
+            &salamandra_driver_redragon::spec::M711_COBRA,
         );
         m.session_delay = std::time::Duration::ZERO;
         execute(&mut m, "reset", &["all"]).unwrap();
@@ -691,8 +724,8 @@ mod tests {
     #[test]
     fn impact_accepts_the_extra_led_modes() {
         let mut m = Mouse::with_spec(
-            salamandra_core::fake::MemoryTransport::default(),
-            &salamandra_core::spec::M908_IMPACT,
+            salamandra_driver_redragon::fake::MemoryTransport::default(),
+            &salamandra_driver_redragon::spec::M908_IMPACT,
         );
         m.session_delay = std::time::Duration::ZERO;
         execute(&mut m, "reset", &["all"]).unwrap();
@@ -710,7 +743,7 @@ mod tests {
         }
     }
 
-    fn cmd(m: &mut Mouse<salamandra_core::fake::MemoryTransport>, line: &str) -> String {
+    fn cmd(m: &mut Mouse<salamandra_driver_redragon::fake::MemoryTransport>, line: &str) -> String {
         let a: Vec<&str> = line.split_whitespace().collect();
         execute(m, a[0], &a[1..]).unwrap()
     }
@@ -773,5 +806,23 @@ mod tests {
             .iter()
             .any(|p| p[1] == 0xF3 || p[1] == 0xF5);
         assert!(!wrote);
+    }
+}
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+
+    #[test]
+    fn lists_kind_ids_and_capabilities() {
+        let registry = salamandra_drivers::registry();
+        let k500 = registry.model("k500-b94").unwrap();
+        let text = format_devices(&[k500]);
+        assert!(text.starts_with("k500-b94 [keyboard] 258a:0049 "), "{text}");
+        assert!(text.contains("per-key-led"));
+        assert_eq!(
+            format_devices(&[]),
+            "nenhum dispositivo suportado conectado\n"
+        );
     }
 }

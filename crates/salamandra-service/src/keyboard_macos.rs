@@ -1,4 +1,4 @@
-//! Observa o teclado no macOS e aplica as regras de `salamandra_core::keyboard`.
+//! Observa o teclado no macOS e aplica as regras de `salamandra_driver_redragon::keyboard`.
 //! Não grava nem registra nenhuma tecla.
 
 use std::collections::BTreeMap;
@@ -15,9 +15,9 @@ use core_graphics::event::{
     CGEvent, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
     CGEventType, CallbackResult, EventField,
 };
-use salamandra_core::custom::{Modifier, Op};
-use salamandra_core::keyboard::{Decision, HyperSource, Keyboard};
-use salamandra_core::Error;
+use salamandra_driver_redragon::custom::{Modifier, Op};
+use salamandra_driver_redragon::keyboard::{Decision, HyperSource, Keyboard};
+use salamandra_driver_redragon::Error;
 
 use crate::Executor;
 
@@ -533,7 +533,10 @@ mod tests {
         let names: Vec<_> = (0..128).filter_map(ansi_name).collect();
         assert_eq!(names.len(), 73);
         for n in &names {
-            assert!(salamandra_core::custom::parse_key(n).is_some(), "{n}");
+            assert!(
+                salamandra_driver_redragon::custom::parse_key(n).is_some(),
+                "{n}"
+            );
             assert_eq!(names.iter().filter(|x| *x == n).count(), 1, "{n}");
         }
     }

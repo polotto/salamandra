@@ -23,7 +23,7 @@ com Svelte 5 (app).
   operacional), I.2 (teste com mouse em Windows e Linux)
 
 ## Decisões tomadas
-- `Mouse` no `salamandra-core`, genérica sobre `Transport`: lógica testável
+- `Mouse` no `salamandra-driver-redragon` (ex-`salamandra-core`), genérica sobre `Transport`: lógica testável
   sem mouse. `salamandra-hid` só implementa o transporte (`hidapi`, feature
   `macos-shared-device`).
 - Macros no formato do editor oficial: atraso `06 lo hi` em unidades de
@@ -56,7 +56,7 @@ com Svelte 5 (app).
 
 ## Arquivos principais
 - `docs/protocol.md`, `docs/official-features.md`
-- `crates/salamandra-core/src/`: protocolo, modelos, eventos, `Mouse`
+- `crates/salamandra-driver-redragon/src/`: protocolo, modelos, eventos, `Mouse`
 - `crates/salamandra-hid`, `crates/salamandra-service`, `crates/salamandra-cli`
 - `app/desktop/src/`: janela wry + tao, comandos, bandeja, serviço
 - `app/src/lib/`: `state.svelte.ts`, `ProfileEditor.svelte`,

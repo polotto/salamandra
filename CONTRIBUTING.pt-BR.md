@@ -38,7 +38,10 @@ O CI roda tudo isso em Windows, Linux e macOS a cada push e pull request.
 
 | Pasta | O que tem |
 | --- | --- |
-| `crates/salamandra-core` | protocolo, mapa de memória, modelos e a API `Mouse`. Sem I/O; testa sem mouse |
+| `crates/salamandra-device` | contrato que todo driver cumpre (`Driver`, `Capability`, `Registry`). Não conhece modelos |
+| `crates/salamandra-drivers` | único lugar que lista os drivers, uma feature do Cargo por driver |
+| `crates/salamandra-driver-k500` | driver do teclado Machenike K500-B94 (só leitura por ora) |
+| `crates/salamandra-driver-redragon` | protocolo, mapa de memória, modelos e a API `Mouse`. Sem I/O; testa sem mouse |
 | `crates/salamandra-hid` | transporte USB HID por `hidapi` |
 | `crates/salamandra-service` | serviço que escuta o mouse e executa os atalhos no PC |
 | `crates/salamandra-cli` | linha de comando `salamandra` |
@@ -56,7 +59,7 @@ comportamento inesperado.
 - Só grave endereços e tamanhos documentados em `docs/protocol.pt-BR.md`.
 - Nunca deixe um perfil sem nenhum botão com clique esquerdo (o núcleo já
   recusa).
-- Toda montagem de pacote é função pura no `salamandra-core` e tem teste.
+- Toda montagem de pacote é função pura no `salamandra-driver-redragon` e tem teste.
 - Antes de testar escrita num mouse de verdade, faça backup:
   `salamandra backup meu-mouse.json`.
 
@@ -85,7 +88,7 @@ Cmd/Ctrl+A, menu de clique direito ou atalhos de navegador
 4. **Comece só lendo**: leia os mesmos endereços que o software oficial lê e
    confira com o que ele mostra na tela.
 5. **Documente** o protocolo em `docs/`, como o `docs/protocol.pt-BR.md`.
-6. **Implemente** o mapa de memória e os testes no `salamandra-core`, com
+6. **Implemente** o mapa de memória e os testes no `salamandra-driver-redragon`, com
    bytes reais lidos do mouse.
 7. **Teste a escrita** com backup feito, um campo de cada vez, conferindo o
    efeito físico (LED, ponteiro, tecla), e restaure no fim.
@@ -101,7 +104,7 @@ issue "Testei um modelo") traz tudo isto:
 - o efeito físico confirmado no LED, no DPI e em um botão remapeado;
 - um backup restaurado no fim, com o `show` igual ao primeiro.
 
-A mudança é uma linha em `crates/salamandra-core/src/spec.rs`
+A mudança é uma linha em `crates/salamandra-driver-redragon/src/spec.rs`
 (`Status::Tested`) e a coluna de status nos dois READMEs e em
 `docs/models/<modelo>.md`, no mesmo commit. Relato parcial ou com falha não
 promove o modelo: abra uma issue com o que falhou.
@@ -121,3 +124,10 @@ promove o modelo: abra uma issue com o que falhou.
 
 Ao contribuir, você concorda que a sua contribuição será publicada sob a
 licença MIT do projeto.
+
+## Somar uma família de dispositivos
+
+1. Crie `crates/salamandra-driver-<nome>` (sem I/O) que dependa só de `salamandra-device`.
+2. Implemente `Driver`: `id`, `models` (um `DeviceInfo` por modelo, com a lista de `Capability`) e `probe`.
+3. Em `crates/salamandra-drivers`, some a dependência e uma feature, e registre o driver em `registry()`.
+4. Teste o protocolo com um `Transport` falso, sem o aparelho. Tirar o dispositivo é desligar a feature.

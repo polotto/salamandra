@@ -5,7 +5,10 @@ members = ["crates/*", "app/desktop"]
 # libxdo: o CLI e o servidor MCP (e o que eles usam). O app e o serviço de atalhos
 # entram com `--workspace` ou `-p`.
 default-members = [
-    "crates/salamandra-core",
+    "crates/salamandra-device",
+    "crates/salamandra-driver-redragon",
+    "crates/salamandra-driver-k500",
+    "crates/salamandra-drivers",
     "crates/salamandra-hid",
     "crates/salamandra-cli",
     "crates/salamandra-mcp",

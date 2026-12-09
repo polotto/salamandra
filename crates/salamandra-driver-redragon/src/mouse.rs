@@ -11,19 +11,7 @@ use crate::map;
 use crate::model::{DpiLevel, Led, PollingRate, Profile};
 use crate::packet::{self, ApplyArea};
 use crate::spec::{self, DeviceSpec, LedCodec};
-use crate::Error;
-
-/// Canal de Feature Reports. O byte 0 do buffer é o report ID.
-pub trait Transport {
-    fn set_feature(&mut self, report: &[u8]) -> Result<(), Error>;
-    fn get_feature(&mut self, report_id: u8, size: usize) -> Result<Vec<u8>, Error>;
-
-    /// Versão do dispositivo (`bcdDevice`), se o transporte a conhece. O oficial a usa
-    /// para dar nome ao mouse; aqui só informa (ver `RE-FINDINGS.md`).
-    fn release(&self) -> Option<u16> {
-        None
-    }
-}
+use crate::{Error, Transport};
 
 /// `F1` enviados ao fim de uma sessão, como `FUN_00412e90`.
 const ALL_AREAS: [ApplyArea; 4] = [

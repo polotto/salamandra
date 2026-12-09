@@ -1,6 +1,6 @@
 //! As ferramentas: nome, descrição, esquema e a tradução para um comando do CLI.
 
-use salamandra_core::Error;
+use salamandra_driver_redragon::Error;
 use serde_json::{json, Value};
 
 type Args = Result<Vec<String>, Error>;

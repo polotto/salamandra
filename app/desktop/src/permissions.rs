@@ -1,7 +1,7 @@
 //! O que o usuário precisa liberar ou fazer sozinho. Só devolve ids e situação;
 //! os textos (pt-BR e inglês) ficam na tela.
 
-use salamandra_core::events::Os;
+use salamandra_driver_redragon::events::Os;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -93,22 +93,22 @@ pub fn checklist(os: Os, probe: &Probe) -> Vec<Item> {
 }
 
 /// Abre a tela de ajustes do sistema onde o usuário libera o item.
-pub fn open_settings(id: &str) -> Result<(), salamandra_core::Error> {
+pub fn open_settings(id: &str) -> Result<(), salamandra_driver_redragon::Error> {
     #[cfg(target_os = "macos")]
     if id == "accessibility" {
         let status = std::process::Command::new("open")
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             .status()
-            .map_err(|e| salamandra_core::Error::Io(e.to_string()))?;
+            .map_err(|e| salamandra_driver_redragon::Error::Io(e.to_string()))?;
         return if status.success() {
             Ok(())
         } else {
-            Err(salamandra_core::Error::Io(
+            Err(salamandra_driver_redragon::Error::Io(
                 "não deu para abrir os ajustes do sistema".into(),
             ))
         };
     }
-    Err(salamandra_core::Error::Invalid(format!(
+    Err(salamandra_driver_redragon::Error::Invalid(format!(
         "sem ajustes para abrir: {id}"
     )))
 }

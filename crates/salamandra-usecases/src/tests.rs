@@ -1,10 +1,10 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use salamandra_core::defaults::factory_profile;
-use salamandra_core::fake::MemoryTransport;
-use salamandra_core::keyboard::KeyboardConfig;
-use salamandra_core::{spec, ButtonAction, DeviceSpec, Error, Mouse};
+use salamandra_driver_redragon::defaults::factory_profile;
+use salamandra_driver_redragon::fake::MemoryTransport;
+use salamandra_driver_redragon::keyboard::KeyboardConfig;
+use salamandra_driver_redragon::{spec, ButtonAction, DeviceSpec, Error, Mouse};
 
 use crate::ports::{Files, MouseGateway};
 use crate::{Configurator, Settings};
@@ -95,6 +95,6 @@ fn missing_files_are_not_errors() {
     assert!(settings.custom_actions().load_error.is_none());
     assert_eq!(
         settings.macro_names().len(),
-        salamandra_core::map::MACRO_COUNT
+        salamandra_driver_redragon::map::MACRO_COUNT
     );
 }

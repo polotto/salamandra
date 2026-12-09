@@ -1,0 +1,9 @@
+[package]
+name = "salamandra-device"
+description = "Contrato comum dos drivers de dispositivo (mouse, teclado...), sem I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

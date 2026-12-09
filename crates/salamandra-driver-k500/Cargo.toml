@@ -1,0 +1,10 @@
+[package]
+name = "salamandra-driver-k500"
+description = "Driver do teclado Machenike K500-B94 (Sino Wealth), sem I/O"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+salamandra-device = { path = "../salamandra-device" }

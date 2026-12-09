@@ -1,6 +1,6 @@
 //! O que os casos de uso precisam de fora. A infraestrutura implementa.
 
-use salamandra_core::{DeviceSpec, Error, Mouse, Transport};
+use salamandra_driver_redragon::{DeviceSpec, Error, Mouse, Transport};
 
 pub trait MouseGateway {
     type Link: Transport;

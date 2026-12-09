@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
-use salamandra_core::defaults::factory_profile;
-use salamandra_core::macros::{MacroEvent, MouseButton};
-use salamandra_core::map;
-use salamandra_core::{
+use salamandra_driver_redragon::defaults::factory_profile;
+use salamandra_driver_redragon::macros::{MacroEvent, MouseButton};
+use salamandra_driver_redragon::map;
+use salamandra_driver_redragon::{
     ButtonAction, DpiLevel, Error, LedMode, Mouse, PollingRate, Special, Transport,
 };
 
@@ -75,7 +75,7 @@ fn factory_mouse() -> Mouse<Fake> {
 }
 
 /// Perfil que difere da fábrica em tudo, para forçar a gravação de todos os campos.
-fn blank_profile(p: usize) -> salamandra_core::Profile {
+fn blank_profile(p: usize) -> salamandra_driver_redragon::Profile {
     let index = p;
     let mut p = factory_profile(0);
     p.polling_rate = None;
@@ -261,7 +261,7 @@ fn rejects_invalid_input() {
 }
 
 fn cobra() -> Mouse<Fake> {
-    let mut m = Mouse::with_spec(Fake::new(), &salamandra_core::spec::M711_COBRA);
+    let mut m = Mouse::with_spec(Fake::new(), &salamandra_driver_redragon::spec::M711_COBRA);
     m.session_delay = Duration::ZERO;
     m
 }
@@ -313,13 +313,13 @@ fn cobra_reads_back_what_it_wrote() {
     m.update_profile(0, &old, &new).unwrap();
     let back = m.profile(0).unwrap();
     assert_eq!(back.dpi_levels, new.dpi_levels);
-    for &b in salamandra_core::spec::M711_COBRA.buttons {
+    for &b in salamandra_driver_redragon::spec::M711_COBRA.buttons {
         assert_eq!(back.buttons[b], new.buttons[b]);
     }
 }
 
 fn impact() -> Mouse<Fake> {
-    let mut m = Mouse::with_spec(Fake::new(), &salamandra_core::spec::M908_IMPACT);
+    let mut m = Mouse::with_spec(Fake::new(), &salamandra_driver_redragon::spec::M908_IMPACT);
     m.session_delay = Duration::ZERO;
     m
 }
@@ -367,14 +367,16 @@ fn impact_has_all_twenty_buttons_and_rejects_dpi_above_its_sensor() {
 
 #[test]
 fn invader_has_one_macro_and_the_cobra_dpi_scale() {
-    let mut m = Mouse::with_spec(Fake::new(), &salamandra_core::spec::M719_INVADER);
+    let mut m = Mouse::with_spec(Fake::new(), &salamandra_driver_redragon::spec::M719_INVADER);
     m.session_delay = Duration::ZERO;
     assert!(m.set_macro(0, &[]).is_ok());
     assert!(m.set_macro(1, &[]).is_err());
     assert!(m.macro_events(1).is_err());
     let old = blank_profile(0);
-    let mut new =
-        salamandra_core::defaults::factory_profile_for(&salamandra_core::spec::M719_INVADER, 0);
+    let mut new = salamandra_driver_redragon::defaults::factory_profile_for(
+        &salamandra_driver_redragon::spec::M719_INVADER,
+        0,
+    );
     new.dpi_levels[0] = DpiLevel::new(10000);
     m.update_profile(0, &old, &new).unwrap();
     assert_eq!(&m.transport_mut().memory[0x44..0x49], &[1, 115, 1, 115, 1]);
@@ -434,18 +436,20 @@ fn impact_writes_zeros_at_0x446_before_the_led_and_the_cobra_does_not() {
     let led = addrs.iter().position(|&a| a == 0x449).unwrap();
     assert!(group < led, "0x446 antes do LED: {addrs:x?}");
 
-    let mut c = Mouse::with_spec(Fake::new(), &salamandra_core::spec::M711_COBRA);
+    let mut c = Mouse::with_spec(Fake::new(), &salamandra_driver_redragon::spec::M711_COBRA);
     c.session_delay = Duration::ZERO;
     c.transport_mut().memory[0x446] = 9;
-    let cobra_new =
-        salamandra_core::defaults::factory_profile_for(&salamandra_core::spec::M711_COBRA, 0);
+    let cobra_new = salamandra_driver_redragon::defaults::factory_profile_for(
+        &salamandra_driver_redragon::spec::M711_COBRA,
+        0,
+    );
     c.update_profile(0, &blank_profile(0), &cobra_new).unwrap();
     assert_eq!(c.transport_mut().memory[0x446], 9);
 }
 
 #[test]
 fn led_modes_of_family_3_are_rejected_by_other_models() {
-    let mut c = Mouse::with_spec(Fake::new(), &salamandra_core::spec::M711_COBRA);
+    let mut c = Mouse::with_spec(Fake::new(), &salamandra_driver_redragon::spec::M711_COBRA);
     c.session_delay = Duration::ZERO;
     let mut new = factory_profile(0);
     new.led.mode = LedMode::Rainbow { speed: 4 };

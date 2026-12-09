@@ -1,6 +1,6 @@
 use salamandra_cli::execute;
-use salamandra_core::fake::MemoryTransport;
-use salamandra_core::{Error, Mouse};
+use salamandra_driver_redragon::fake::MemoryTransport;
+use salamandra_driver_redragon::{Error, Mouse};
 use serde_json::{json, Value};
 
 use super::{tools, Server};

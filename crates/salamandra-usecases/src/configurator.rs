@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use salamandra_core::defaults::factory_profile_for;
-use salamandra_core::{map, DeviceSpec, Error, MacroEvent, Mouse, Profile, Transport};
+use salamandra_driver_redragon::defaults::factory_profile_for;
+use salamandra_driver_redragon::{map, DeviceSpec, Error, MacroEvent, Mouse, Profile, Transport};
 use serde::{Deserialize, Serialize};
 
 use crate::ports::{Files, MouseGateway};

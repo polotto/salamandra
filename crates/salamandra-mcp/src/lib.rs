@@ -7,7 +7,7 @@
 
 mod tools;
 
-use salamandra_core::Error;
+use salamandra_driver_redragon::Error;
 use serde_json::{json, Value};
 
 /// Versões do protocolo que sabemos falar, da mais nova para a mais antiga.

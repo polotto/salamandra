@@ -2,10 +2,10 @@
 
 use std::sync::{Arc, Mutex, RwLock};
 
-use salamandra_core::custom::CustomActions;
-use salamandra_core::events::Os;
-use salamandra_core::keyboard::{Keyboard, KeyboardConfig};
-use salamandra_core::Error;
+use salamandra_driver_redragon::custom::CustomActions;
+use salamandra_driver_redragon::events::Os;
+use salamandra_driver_redragon::keyboard::{Keyboard, KeyboardConfig};
+use salamandra_driver_redragon::Error;
 use salamandra_usecases::ports::{Files, MouseGateway};
 use salamandra_usecases::{Configurator, Settings};
 use serde::de::DeserializeOwned;
@@ -48,7 +48,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
             "save_profile" => out(mouse.save_profile(arg(args, "index")?, arg(args, "profile")?)?),
             "set_active_profile" => out(mouse.set_active_profile(arg(args, "index")?)?),
             "set_macro" => {
-                let events: Vec<salamandra_core::MacroEvent> = arg(args, "events")?;
+                let events: Vec<salamandra_driver_redragon::MacroEvent> = arg(args, "events")?;
                 out(mouse.set_macro(arg(args, "index")?, &events)?)
             }
             "factory_defaults" => out(mouse.factory_defaults(arg(args, "index")?)?),
@@ -61,7 +61,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 arg(args, "profile")?,
             )?),
             "import_profile" => out(mouse.import_profile(&self.files, &text(args, "path")?)?),
-            "key_names" => out(salamandra_core::keys::all()),
+            "key_names" => out(salamandra_driver_redragon::keys::all()),
             "macro_names" => out(self.settings.macro_names()),
             "set_macro_names" => {
                 let names: Vec<String> = arg(args, "names")?;

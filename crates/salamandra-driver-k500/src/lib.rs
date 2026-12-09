@@ -14,7 +14,7 @@
 //! Sem retentativa: o oficial tenta 3 vezes com `Sleep(200)` (`FUN_004452a0`), o que
 //! entra junto com o transporte real.
 
-use crate::{packet::hex, Error, Transport};
+use salamandra_device::{Error, Transport};
 use std::time::Duration;
 
 pub const VENDOR_ID: u16 = 0x258A;
@@ -352,5 +352,79 @@ mod tests {
             k.read_keys(page::KEYS),
             Err(Error::BadResponse(_))
         ));
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+mod driver {
+    use super::{PRODUCT_ID, USAGE_PAGE, VENDOR_ID};
+    use salamandra_device::{Capability, DeviceInfo, Driver, HidInterface, Kind, Maturity};
+
+    static INFO: DeviceInfo = DeviceInfo {
+        driver: "k500",
+        model: "k500-b94",
+        name: "Machenike K500-B94",
+        kind: Kind::Keyboard,
+        vendor_id: VENDOR_ID,
+        product_id: PRODUCT_ID,
+        capabilities: &[
+            Capability::Profiles,
+            Capability::KeyRemap,
+            Capability::Macros,
+            Capability::Led,
+            Capability::PerKeyLed,
+            Capability::GameMode,
+            Capability::MusicMode,
+        ],
+        // Só leitura até a gravação ser comprovada no teclado físico.
+        maturity: Maturity::ReadOnly,
+    };
+
+    pub struct K500;
+
+    impl Driver for K500 {
+        fn id(&self) -> &'static str {
+            "k500"
+        }
+
+        fn models(&self) -> &'static [DeviceInfo] {
+            std::slice::from_ref(&INFO)
+        }
+
+        fn probe(&self, i: &HidInterface) -> Option<&'static DeviceInfo> {
+            (i.vendor_id == VENDOR_ID && i.product_id == PRODUCT_ID && i.usage_page == USAGE_PAGE)
+                .then_some(&INFO)
+        }
+    }
+
+    /// Instância usada para registrar o driver.
+    pub static DRIVER: K500 = K500;
+}
+
+pub use driver::{DRIVER, K500};
+
+#[cfg(test)]
+mod driver_tests {
+    use super::*;
+    use salamandra_device::{Driver, HidInterface};
+
+    #[test]
+    fn probes_only_the_vendor_interface() {
+        let mut i = HidInterface {
+            vendor_id: VENDOR_ID,
+            product_id: PRODUCT_ID,
+            usage_page: USAGE_PAGE,
+            usage: 1,
+        };
+        assert_eq!(DRIVER.probe(&i).map(|m| m.model), Some("k500-b94"));
+        i.usage_page = 0x0C;
+        assert!(DRIVER.probe(&i).is_none());
     }
 }

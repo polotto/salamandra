@@ -140,6 +140,7 @@ Extraia e coloque os dois arquivos numa pasta do seu `PATH`:
 mkdir salamandra-cli && tar -xzf salamandra-cli-vx.y.z-<sistema>.tar.gz -C salamandra-cli
 cd salamandra-cli
 sudo install salamandra salamandra-mcp /usr/local/bin/
+salamandra devices   # lista os dispositivos conectados e o que cada um faz
 salamandra show
 ```
 

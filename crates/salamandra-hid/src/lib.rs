@@ -2,8 +2,9 @@
 //! (`hidraw`) e macOS (IOKit, aberto sem exclusividade).
 
 use hidapi::{HidApi, HidDevice};
-use salamandra_core::spec::{self, DeviceSpec, MODELS};
-use salamandra_core::{Error, Mouse, Transport, USAGE_PAGE};
+use salamandra_device::{DeviceInfo, HidInterface, Registry};
+use salamandra_driver_redragon::spec::{self, DeviceSpec, MODELS};
+use salamandra_driver_redragon::{Error, Mouse, Transport, USAGE_PAGE};
 
 pub struct HidTransport {
     device: HidDevice,
@@ -144,6 +145,27 @@ fn choose_model(connected: &[&str], preferred: Option<&str>, env: Option<&str>) 
         return Some(e.to_string());
     }
     (connected.len() > 1).then(|| connected[0].to_string())
+}
+
+/// Dispositivos de qualquer driver do `registry` que estão conectados agora, um por
+/// modelo. Só enumera; não abre nada.
+pub fn connected_devices(registry: &Registry) -> Result<Vec<&'static DeviceInfo>, Error> {
+    let api = HidApi::new().map_err(io)?;
+    let mut found: Vec<&'static DeviceInfo> = Vec::new();
+    for info in api.device_list() {
+        let interface = HidInterface {
+            vendor_id: info.vendor_id(),
+            product_id: info.product_id(),
+            usage_page: info.usage_page(),
+            usage: info.usage(),
+        };
+        if let Some(model) = registry.probe(&interface) {
+            if !found.iter().any(|m| m.model == model.model) {
+                found.push(model);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Modelos que o Salamandra conhece, para listar na interface.
