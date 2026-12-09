@@ -67,14 +67,23 @@ com Svelte 5 (app).
   todas as funções em C), sobre `hid.exe` e `ldcfg.exe` do instalador oficial.
 - Nada da decompilação é versionado; só os fatos, em `docs/protocol.md`.
 
-## Migração para fora do Tauri (08/12/2026, branch `feat/replace-tauri`)
+## Migração para fora do Tauri (concluída em 09/12/2026, PR 24)
 
 - Feito: `wry` + `tao` em `app/desktop/`, casos de uso em `crates/salamandra-usecases/`,
   Hyper e atalhos de teclado no macOS. Detalhes no `AGENTS.md`.
-- Comandos atuais: `./run.sh dev` e `./run.sh build`. As menções a `tauri` acima são históricas.
-- Falta validar no Mac de trabalho: Hyper, atalhos, gravação no mouse, diálogos, bandeja.
-- Só fazer merge depois dessa validação.
+- Validado no Mac de trabalho pelo dono (Hyper, atalhos, janelas, seletores).
+- Comandos atuais: `./run.sh dev`, `./run.sh build` e `./run.sh install` (macOS, instala em `~/Applications`).
+- As menções a `tauri` acima são históricas.
 - Pendente: `.msi`, `.rpm` e AppImage; menu do macOS traduzido; atalhos de teclado fora do macOS.
+
+## Entregas de 09/12/2026 (PRs 24 a 29)
+- Seletores iguais em todo o app (tecla, app, modificadores) e aba Teclado compacta, com atalhos prontos.
+- Janelas estilo Omarchy em H J K L (`Hyper+H/J/K/L` foco, com `Shift` move), `Hyper+F` maximiza e `Hyper+Shift+F` liga e desliga a tela cheia.
+- Iniciar com o sistema (aba Sobre): LaunchAgent, `.desktop` e chave `Run`; abre escondido com `--hidden`.
+- Card "Permissões e ações suas" na aba Sobre (Acessibilidade no macOS, regra udev e X11 no Linux).
+- `bundle.sh` assina com requisito fixo (`identifier "com.polotto.salamandra"`): a permissão de Acessibilidade sobrevive a novos builds. Uma vez, remover e adicionar o app na lista.
+- Gravação de configuração atômica (`.tmp` + `rename`).
+- Pendente: cores do card de permissões no tema escuro; teste em Windows e Linux reais (task I.2).
 
 ## Aba Teclado em janela pequena (2026-12-09)
 - Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).

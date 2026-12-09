@@ -56,7 +56,7 @@ Esta versão porta para Rust + Tauri e completa o que falta.
   funções), `CONTRIBUTING.md`, modelos de issue e PR, regra udev do Linux
 
 ## Integração
-- [ ] I.1 teste no mouse real no macOS (com o usuário)
+- [ ] I.1 teste no mouse real no macOS (com o usuário; atalhos, Hyper e janelas já validados no Mac 2 em 09/12/2026, falta o mouse físico)
 - [ ] I.2 teste no Windows e no Linux (com o usuário, quando tiver máquina)
 
 ## Fora do escopo
