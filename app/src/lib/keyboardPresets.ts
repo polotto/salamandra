@@ -26,12 +26,12 @@ export const presets: Preset[] = [
       // Estilo vim: H esquerda, J baixo, K cima, L direita.
       ...(
         [
-          ["h", "Left"],
-          ["j", "Down"],
-          ["k", "Up"],
-          ["l", "Right"],
+          { key: "h", name: "Left" },
+          { key: "j", name: "Down" },
+          { key: "k", name: "Up" },
+          { key: "l", name: "Right" },
         ] as const
-      ).flatMap(([key, name]) => [
+      ).flatMap(({ key, name }) => [
         hyper(key, builtin(`WindowFocus${name}` as Builtin)),
         hyper(key, builtin(`WindowMove${name}` as Builtin), ["Shift"]),
       ]),
