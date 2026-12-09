@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::buttons::Shortcut;
 use crate::events::{HostKey, Os};
+use crate::window::{Side, WindowCommand};
 use crate::Error;
 
 pub const FORMAT: &str = "salamandra-actions";
@@ -43,6 +44,22 @@ pub enum Builtin {
     Mute,
     ScrollUp,
     ScrollDown,
+    // Janelas: só macOS.
+    WindowFocusLeft,
+    WindowFocusRight,
+    WindowFocusUp,
+    WindowFocusDown,
+    WindowMoveLeft,
+    WindowMoveRight,
+    WindowMoveUp,
+    WindowMoveDown,
+    WindowWider,
+    WindowNarrower,
+    WindowTaller,
+    WindowShorter,
+    WindowMaximize,
+    WindowCenter,
+    WindowNextScreen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +160,7 @@ pub enum Op {
     Media(MediaKey),
     /// Linhas; positivo rola para baixo.
     Scroll(i32),
+    Window(WindowCommand),
 }
 
 /// Teclas do Hyper, na ordem em que são apertadas.
@@ -240,6 +258,26 @@ fn builtin(b: Builtin, os: Os) -> Result<Op, Error> {
         (Builtin::Mute, _) => Op::Media(MediaKey::Mute),
         (Builtin::ScrollUp, _) => Op::Scroll(-SCROLL_LINES),
         (Builtin::ScrollDown, _) => Op::Scroll(SCROLL_LINES),
+        (Builtin::WindowFocusLeft, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Left)),
+        (Builtin::WindowFocusRight, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Right)),
+        (Builtin::WindowFocusUp, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Up)),
+        (Builtin::WindowFocusDown, Os::MacOs) => Op::Window(WindowCommand::Focus(Side::Down)),
+        (Builtin::WindowMoveLeft, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Left)),
+        (Builtin::WindowMoveRight, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Right)),
+        (Builtin::WindowMoveUp, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Up)),
+        (Builtin::WindowMoveDown, Os::MacOs) => Op::Window(WindowCommand::Move(Side::Down)),
+        (Builtin::WindowWider, Os::MacOs) => Op::Window(WindowCommand::Wider),
+        (Builtin::WindowNarrower, Os::MacOs) => Op::Window(WindowCommand::Narrower),
+        (Builtin::WindowTaller, Os::MacOs) => Op::Window(WindowCommand::Taller),
+        (Builtin::WindowShorter, Os::MacOs) => Op::Window(WindowCommand::Shorter),
+        (Builtin::WindowMaximize, Os::MacOs) => Op::Window(WindowCommand::Maximize),
+        (Builtin::WindowCenter, Os::MacOs) => Op::Window(WindowCommand::Center),
+        (Builtin::WindowNextScreen, Os::MacOs) => Op::Window(WindowCommand::NextScreen),
+        _ => {
+            return Err(Error::Invalid(
+                "organizar janelas só funciona no macOS".into(),
+            ))
+        }
     })
 }
 

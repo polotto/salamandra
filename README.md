@@ -151,7 +151,7 @@ Everything is in `salamandra --help`. The MCP server is registered in
 The **Keyboard** tab turns Caps Lock, Right Command or Right Option into a Hyper
 key and binds shortcuts to opening apps, keys, media, volume and scrolling.
 Allow Salamandra in System Settings > Privacy & Security > Accessibility and
-reopen the app. Quit other keyboard remappers. No keystroke is stored. Letters follow the active keyboard layout.
+reopen the app. Quit other keyboard remappers. No keystroke is stored. Letters follow the active keyboard layout. Window actions focus, swap, resize, maximize and move windows between screens.
 
 ## How to build
 

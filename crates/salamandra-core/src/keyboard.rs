@@ -47,7 +47,8 @@ impl Default for HyperKey {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct KeyBinding {
-    /// Exige o Hyper segurado; `modifiers` é ignorado.
+    /// Exige o Hyper segurado. `modifiers` são os apertados além dele; um
+    /// atalho sem modificadores vale se nenhum outro combinar exatamente.
     pub hyper: bool,
     pub modifiers: Vec<Modifier>,
     /// Mesmo vocabulário de [`crate::custom::parse_key`].
@@ -102,7 +103,7 @@ impl KeyboardConfig {
                 return invalid(format!("{:?}: Hyper não é uma ação de tecla", b.key));
             }
             plan(&b.action, os).map_err(|e| Error::Invalid(format!("{:?}: {e}", b.key)))?;
-            let id = (b.hyper, mask(if b.hyper { &[] } else { &b.modifiers }), key);
+            let id = (b.hyper, mask(&b.modifiers), key);
             if seen.contains(&id) {
                 return invalid(format!("atalho repetido: {:?}", b.key));
             }
@@ -121,7 +122,14 @@ fn repeats(action: &CustomAction) -> bool {
     matches!(
         action,
         CustomAction::Builtin {
-            name: Builtin::VolumeUp | Builtin::VolumeDown | Builtin::ScrollUp | Builtin::ScrollDown
+            name: Builtin::VolumeUp
+                | Builtin::VolumeDown
+                | Builtin::ScrollUp
+                | Builtin::ScrollDown
+                | Builtin::WindowWider
+                | Builtin::WindowNarrower
+                | Builtin::WindowTaller
+                | Builtin::WindowShorter
         }
     )
 }
@@ -191,15 +199,13 @@ impl Keyboard {
         }
         let held = mask(modifiers);
         let pressed = parse_key(key);
-        let found = self.config.bindings.iter().find(|b| {
-            pressed.is_some()
-                && parse_key(&b.key) == pressed
-                && if b.hyper {
-                    self.hyper_held
-                } else {
-                    !self.hyper_held && mask(&b.modifiers) == held
-                }
+        let mut candidates = self.config.bindings.iter().filter(|b| {
+            pressed.is_some() && parse_key(&b.key) == pressed && b.hyper == self.hyper_held
         });
+        let found = candidates
+            .clone()
+            .find(|b| mask(&b.modifiers) == held)
+            .or_else(|| candidates.find(|b| b.hyper && b.modifiers.is_empty()));
         let Some(binding) = found else {
             // Soltou o Hyper antes da tecla do atalho: a repetição não vaza.
             if repeat {
@@ -298,6 +304,29 @@ mod tests {
         k.hyper(false);
         assert_eq!(k.key("t", &[], true, true), Decision::Swallow);
         assert_eq!(k.key("t", &[], false, false), Decision::Swallow);
+    }
+
+    #[test]
+    fn hyper_with_shift_can_do_something_else() {
+        let mut k = keyboard(vec![
+            bind(true, &[], "left", builtin(Builtin::Mute)),
+            bind(
+                true,
+                &[Modifier::Shift],
+                "left",
+                builtin(Builtin::PlayPause),
+            ),
+        ]);
+        k.hyper(true);
+        assert_eq!(
+            k.key("left", &[Modifier::Shift], true, false),
+            Decision::Run(vec![Op::Media(crate::custom::MediaKey::PlayPause)])
+        );
+        k.key("left", &[], false, false);
+        assert_eq!(
+            k.key("left", &[], true, false),
+            Decision::Run(vec![Op::Media(crate::custom::MediaKey::Mute)])
+        );
     }
 
     #[test]

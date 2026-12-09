@@ -70,6 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if layout_read.is_none_or(|at| at.elapsed() >= Duration::from_millis(500)) {
             layout_read = Some(Instant::now());
             salamandra_service::keyboard_macos::refresh_layout();
+            salamandra_service::window_macos::refresh_screens();
         }
         if signals::asked_to_quit() {
             *flow = ControlFlow::Exit;

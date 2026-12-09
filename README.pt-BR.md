@@ -152,7 +152,7 @@ Tudo está em `salamandra --help`. O registro do servidor MCP está em
 A aba **Teclado** transforma Caps Lock, Command direito ou Option direito em
 Hyper e liga atalhos a abrir apps, teclas, mídia, volume e rolagem. Libere o
 Salamandra em Ajustes > Privacidade e Segurança > Acessibilidade e reabra o
-app. Feche outro programa que remapeie o teclado. Nenhuma tecla é gravada. As letras seguem o layout de teclado ativo.
+app. Feche outro programa que remapeie o teclado. Nenhuma tecla é gravada. As letras seguem o layout de teclado ativo. As ações de janela focam, trocam de lugar, redimensionam, maximizam e movem entre telas.
 
 ## Como compilar
 

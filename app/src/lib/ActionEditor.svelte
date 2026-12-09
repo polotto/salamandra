@@ -46,6 +46,21 @@
     ["Mute", "Mudo"],
     ["ScrollUp", "Rolar para cima"],
     ["ScrollDown", "Rolar para baixo"],
+    ["WindowFocusLeft", "Focar janela à esquerda"],
+    ["WindowFocusRight", "Focar janela à direita"],
+    ["WindowFocusUp", "Focar janela acima"],
+    ["WindowFocusDown", "Focar janela abaixo"],
+    ["WindowMoveLeft", "Mover janela para a esquerda"],
+    ["WindowMoveRight", "Mover janela para a direita"],
+    ["WindowMoveUp", "Mover janela para cima"],
+    ["WindowMoveDown", "Mover janela para baixo"],
+    ["WindowWider", "Alargar janela"],
+    ["WindowNarrower", "Estreitar janela"],
+    ["WindowTaller", "Aumentar a altura da janela"],
+    ["WindowShorter", "Diminuir a altura da janela"],
+    ["WindowMaximize", "Maximizar janela"],
+    ["WindowCenter", "Centralizar janela"],
+    ["WindowNextScreen", "Mover janela para a outra tela"],
     ["MissionControl", "Mission Control"],
     ["Launchpad", "Launchpad (macOS)"],
     ["ShowDesktop", "Mostrar a área de trabalho"],
@@ -54,7 +69,7 @@
   ];
   const kinds = $derived(
     allKinds.filter(
-      ([k]) => (isMac || k !== "Launchpad") && (allowDefault || k !== "Default") && (allowHyper || k !== "Hyper"),
+      ([k]) => (isMac || (k !== "Launchpad" && !k.startsWith("Window"))) && (allowDefault || k !== "Default") && (allowHyper || k !== "Hyper"),
     ),
   );
   const modifierLabel = (m: Modifier) => (m === "Cmd" && !isMac ? "Win" : m);

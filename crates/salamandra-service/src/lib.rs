@@ -93,6 +93,12 @@ impl Executor {
                 .enigo
                 .key(media_key(*key), Direction::Click)
                 .map_err(|e| Error::Io(format!("falha na tecla de mídia: {e}"))),
+            #[cfg(target_os = "macos")]
+            Op::Window(command) => window_macos::run(*command),
+            #[cfg(not(target_os = "macos"))]
+            Op::Window(_) => Err(Error::Invalid(
+                "organizar janelas só funciona no macOS".into(),
+            )),
             Op::Scroll(lines) => self
                 .enigo
                 .scroll(*lines, Axis::Vertical)
@@ -332,6 +338,8 @@ pub fn run(
 
 #[cfg(target_os = "macos")]
 pub mod keyboard_macos;
+#[cfg(target_os = "macos")]
+pub mod window_macos;
 
 #[cfg(test)]
 mod tests {

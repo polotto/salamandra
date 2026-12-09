@@ -15,6 +15,7 @@ pub mod model;
 pub mod mouse;
 pub mod packet;
 pub mod spec;
+pub mod window;
 
 pub use buttons::{ButtonAction, FireTarget, Modifiers, Shortcut, Special};
 pub use macros::MacroEvent;

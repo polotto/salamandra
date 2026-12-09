@@ -133,7 +133,22 @@ export type Builtin =
   | "VolumeDown"
   | "Mute"
   | "ScrollUp"
-  | "ScrollDown";
+  | "ScrollDown"
+  | "WindowFocusLeft"
+  | "WindowFocusRight"
+  | "WindowFocusUp"
+  | "WindowFocusDown"
+  | "WindowMoveLeft"
+  | "WindowMoveRight"
+  | "WindowMoveUp"
+  | "WindowMoveDown"
+  | "WindowWider"
+  | "WindowNarrower"
+  | "WindowTaller"
+  | "WindowShorter"
+  | "WindowMaximize"
+  | "WindowCenter"
+  | "WindowNextScreen";
 
 export type CustomAction =
   | { type: "Keys"; modifiers: Modifier[]; key: string }

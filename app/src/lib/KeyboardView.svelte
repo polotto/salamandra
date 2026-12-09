@@ -87,7 +87,6 @@
     {#each config.bindings as binding, i}
       <div class="row">
         <label><input type="checkbox" bind:checked={binding.hyper} />Hyper</label>
-        {#if !binding.hyper}
           {#each modifiers as m}
             <label>
               <input
@@ -97,7 +96,6 @@
               />{modifierLabel(m)}
             </label>
           {/each}
-        {/if}
         <input class="key" placeholder={t("Tecla")} aria-label={t("Tecla")} bind:value={binding.key} />
         <ActionEditor
           label={t("Ação")}

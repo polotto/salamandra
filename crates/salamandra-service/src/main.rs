@@ -6,6 +6,8 @@ fn main() {
     let stop = AtomicBool::new(false);
     #[cfg(target_os = "macos")]
     salamandra_service::keyboard_macos::refresh_layout();
+    #[cfg(target_os = "macos")]
+    salamandra_service::window_macos::refresh_screens();
     // `SALAMANDRA_ACTIONS` aponta para o custom-actions.json (ver docs/custom-actions.md).
     let mut actions = None;
     if let Ok(path) = std::env::var("SALAMANDRA_ACTIONS") {
