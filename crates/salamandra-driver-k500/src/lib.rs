@@ -69,6 +69,8 @@ pub const KEY_MATRIX_LEN: usize = 0x100 * 4;
 pub const KEY_SLOTS: usize = 0x84;
 
 /// Pausa entre pedir e ler a resposta (`Sleep(0x14)` em `FUN_00445700`).
+/// Pausa depois de cada gravação (`Sleep(0x32)` em `FUN_0040d3d0`).
+const WRITE_DELAY: Duration = Duration::from_millis(50);
 const READ_DELAY: Duration = Duration::from_millis(20);
 
 /// Pedido curto: `05 cmd arg 00 00 00 00` (7 bytes, `FUN_00445700`).
@@ -183,6 +185,42 @@ impl<T: Transport> Keyboard<T> {
         self.read_page(CMD_READ_KEYS, page, KEY_MATRIX_LEN)
     }
 
+    /// Grava o bloco de perfil (136 bytes). Pausa depois, como o oficial (`Sleep`).
+    pub fn write_profile(&mut self, page: u8, block: &[u8]) -> Result<(), Error> {
+        self.transport
+            .set_feature(&write_profile_report(page, block)?)?;
+        std::thread::sleep(WRITE_DELAY);
+        Ok(())
+    }
+
+    /// Troca um byte do perfil: lê, confere, grava o bloco inteiro e lê de novo.
+    /// Só vale para teclado K500 com a marca do perfil; depois da gravação, só o
+    /// byte pedido pode ter mudado. Devolve o valor que ele tinha antes.
+    pub fn set_profile_byte(&mut self, index: usize, value: u8) -> Result<u8, Error> {
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        let before = self.read_profile(page::PROFILE)?;
+        check_profile_block(&before)?;
+        let Some(old) = before.get(index).copied() else {
+            return Err(Error::Invalid(format!(
+                "byte {index} fora do perfil (0 a {})",
+                PROFILE_LEN - 1
+            )));
+        };
+        let mut block = before.clone();
+        block[index] = value;
+        self.write_profile(page::PROFILE, &block)?;
+        let after = self.read_profile(page::PROFILE)?;
+        if after != block {
+            return Err(Error::Invalid(format!(
+                "o teclado não ficou como o gravado; restaure com o backup. antes: {}",
+                hex(&before)
+            )));
+        }
+        Ok(old)
+    }
+
     fn read_page(&mut self, cmd: u8, page: u8, len: usize) -> Result<Vec<u8>, Error> {
         self.transport.set_feature(&query_report(cmd, page))?;
         std::thread::sleep(self.read_delay);
@@ -192,6 +230,17 @@ impl<T: Transport> Keyboard<T> {
         }
         Ok(r[1 + HEADER_LEN..1 + HEADER_LEN + len].to_vec())
     }
+}
+
+/// Marca `5A A5` do perfil, vista nos bytes 6 e 7 da leitura real.
+pub fn check_profile_block(block: &[u8]) -> Result<(), Error> {
+    check_len("perfil", block, PROFILE_LEN)?;
+    if block[6..8] != [0x5A, 0xA5] {
+        return Err(Error::Invalid(
+            "perfil sem a marca 5A A5; nada foi gravado".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Texto curto da assinatura, para uso futuro no CLI.
@@ -258,6 +307,9 @@ mod tests {
                     r[1 + HEADER_LEN..1 + HEADER_LEN + data.len()].copy_from_slice(data);
                     self.pending = r;
                 }
+                (REPORT_DATA, CMD_WRITE_PROFILE) => {
+                    self.profile = report[1 + HEADER_LEN..1 + HEADER_LEN + PROFILE_LEN].to_vec();
+                }
                 _ => {}
             }
             Ok(())
@@ -293,6 +345,37 @@ mod tests {
         assert_eq!(&r[..8], &[6, 3, 0xB6, 0, 0, 0, 0, 0]);
         assert_eq!(&r[8..8 + PROFILE_LEN], &block[..]);
         assert!(r[8 + PROFILE_LEN..].iter().all(|&b| b == 0));
+    }
+
+    fn marked() -> Keyboard<FakeKb> {
+        let mut k = keyboard();
+        k.transport.profile[6] = 0x5A;
+        k.transport.profile[7] = 0xA5;
+        k
+    }
+
+    #[test]
+    fn set_profile_byte_changes_only_that_byte() {
+        let mut k = marked();
+        let before = k.transport.profile.clone();
+        assert_eq!(k.set_profile_byte(13, 0x0C).unwrap(), before[13]);
+        let mut want = before;
+        want[13] = 0x0C;
+        assert_eq!(k.transport.profile, want);
+    }
+
+    #[test]
+    fn set_profile_byte_refuses_without_the_mark_or_out_of_range() {
+        let mut plain = keyboard();
+        assert!(plain.set_profile_byte(13, 1).is_err());
+        assert!(plain
+            .transport
+            .sent
+            .iter()
+            .all(|r| r[1] != CMD_WRITE_PROFILE));
+        let mut k = marked();
+        assert!(k.set_profile_byte(PROFILE_LEN, 1).is_err());
+        assert!(k.transport.sent.iter().all(|r| r[1] != CMD_WRITE_PROFILE));
     }
 
     #[test]

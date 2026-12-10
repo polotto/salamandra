@@ -143,3 +143,11 @@ precisam do teste com o `k500 info`.
 - Em 8 s sem mexer no teclado, nenhum byte mudou: o perfil é estável e a leitura contínua não atrapalha.
 - Uso: rodar o comando e, em outro momento, trocar padrão de luz, brilho e velocidade no teclado
   (Fn + teclas); cada troca mostra o byte correspondente. Isso fecha o mapa do perfil sem dumps manuais.
+
+### Primeira gravação real (`k500 set-byte`, macOS, 10/12/2026)
+- `k500 watch` mostrou, ao trocar padrão de luz e outras teclas Fn: byte 13 sobe de 1 em 1 (`09`, `0a`, `0b`);
+  bytes 49 (`44`->`43`) e 51 (`42`->`44`) mudaram ao mexer em outras funções de luz (ainda sem rótulo).
+- Gravação de teste: `k500 set-byte 13 0c` (leitura, troca de 1 byte, `cmd 3` com os 136 bytes, releitura).
+  A releitura bateu e o dono confirmou que a luz foi para o padrão seguinte. Byte 13 = padrão de luz (confirmado).
+- Proteções do comando: só K500, exige a marca `5A A5` nos bytes 6 e 7, índice dentro do bloco, confere a releitura.
+  `k500 restore <pasta>` regrava um `k500 dump`.

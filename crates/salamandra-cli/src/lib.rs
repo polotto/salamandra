@@ -19,6 +19,8 @@ uso: salamandra <comando>
   k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
   k500 probe                           diagnóstico: testa a leitura de cada report do teclado
   k500 watch [segundos]                mostra, ao vivo, os bytes do perfil que mudam (só leitura)
+  k500 set-byte <índice> <hex>         GRAVA um byte do perfil (lê, troca 1 byte, regrava e confere)
+  k500 restore <pasta>                 GRAVA de volta o perfil salvo por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
@@ -390,9 +392,37 @@ pub fn run(args: &[String]) -> Result<String, Error> {
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
             ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
+            ["set-byte", index, value] => {
+                let index: usize = index.parse().map_err(|_| invalid("índice inválido"))?;
+                let value = u8::from_str_radix(value.trim_start_matches("0x"), 16)
+                    .map_err(|_| invalid("valor inválido (use hexadecimal, ex.: 0c)"))?;
+                let mut kb =
+                    salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+                let old = kb.set_profile_byte(index, value)?;
+                Ok(format!(
+                    "byte {index}: 0x{old:02x} -> 0x{value:02x} (conferido). Para voltar: k500 set-byte {index} {old:02x}\n"
+                ))
+            }
+            ["restore", dir] => {
+                let path = std::path::Path::new(dir).join("profile-b6.bin");
+                let block = std::fs::read(&path).map_err(|e| Error::Io(e.to_string()))?;
+                salamandra_driver_k500::check_profile_block(&block)?;
+                let mut kb =
+                    salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+                if !kb.is_k500()? {
+                    return Err(invalid("não é um K500-B94; nada foi gravado"));
+                }
+                kb.write_profile(salamandra_driver_k500::page::PROFILE, &block)?;
+                let now = kb.read_profile(salamandra_driver_k500::page::PROFILE)?;
+                Ok(if now == block {
+                    "perfil restaurado e conferido\n".to_string()
+                } else {
+                    "gravado, mas a leitura difere do arquivo\n".to_string()
+                })
+            }
             ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
             _ => Err(invalid(
-                "uso: salamandra k500 <info|interfaces|probe|watch|dump <pasta>>",
+                "uso: salamandra k500 <info|interfaces|probe|watch|dump <pasta>|set-byte <i> <hex>|restore <pasta>>",
             )),
         };
     }
