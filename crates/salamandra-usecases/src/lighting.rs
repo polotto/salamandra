@@ -18,6 +18,8 @@ pub struct ColorInfo {
     pub id: u8,
     pub name_en: &'static str,
     pub name_pt: &'static str,
+    /// Cor aleatória: só vale nos padrões com `has_random_color`.
+    pub random: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -111,6 +113,7 @@ fn describe(block: &[u8]) -> Result<LightState, Error> {
                 id: i as u8,
                 name_en,
                 name_pt,
+                random: i as u8 == led::COLOR_RANDOM,
             })
             .collect(),
         speed_min: *led::SPEED_RANGE.start(),

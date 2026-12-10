@@ -198,6 +198,7 @@ export interface LightColor {
   id: number;
   name_en: string;
   name_pt: string;
+  random: boolean;
 }
 
 export interface LightState {

@@ -123,7 +123,7 @@
         {#if current.has_color}
           <div class="colors" role="radiogroup" aria-label={t("Cor")}>
             <span>{t("Cor")}</span>
-            {#each light.colors.filter((c) => c.id < 7 || current.has_random_color) as c}
+            {#each light.colors.filter((c) => !c.random || current.has_random_color) as c}
               <button
                 role="radio"
                 aria-checked={color === c.id}
