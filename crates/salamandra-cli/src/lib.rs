@@ -963,7 +963,14 @@ mod k500_tests {
             std::fs::read(dir.join("profile-b6.bin")).unwrap().len(),
             136
         );
+        assert_eq!(std::fs::read(dir.join("keys-d4.bin")).unwrap().len(), 1024);
+        let again = Fake {
+            last: vec![],
+            signature: [2, 0, 0, 0, 0, 28],
+        };
+        let refused = k500_dump(again, dir.to_str().unwrap());
         std::fs::remove_dir_all(&dir).ok();
+        assert!(refused.is_err(), "não pode sobrescrever o dump anterior");
     }
 
     #[test]
