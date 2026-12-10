@@ -431,13 +431,7 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                 k500_remap(salamandra_hid::K500Transport::open()?, index, key)
             }
             ["restore-keys", dir] => {
-                let path = std::path::Path::new(dir).join("keys-d4.bin");
-                let matrix = std::fs::read(&path).map_err(|e| Error::Io(e.to_string()))?;
-                salamandra_driver_k500::keys::check_matrix_block(&matrix)?;
-                let mut kb =
-                    salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
-                kb.update_keys(|_| Ok(matrix.clone()))?;
-                Ok("matriz restaurada e conferida\n".to_string())
+                k500_restore_keys(salamandra_hid::K500Transport::open()?, dir)
             }
             ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
             _ => Err(invalid(
@@ -477,10 +471,31 @@ pub fn k500_remap<T: Transport>(transport: T, index: &str, key: &str) -> Result<
     let usage = keys::parse_usage(key)?;
     let mut kb = Keyboard::new(transport);
     let before = kb.update_keys(|m| keys::with_key(m, index, usage))?;
-    let old = keys::describe(keys::resolve(&before, index)?);
+    let old = keys::resolve(&before, index)?;
+    let (old_name, back) = (keys::describe(old), keys::describe(old));
+    let now = keys::describe(keys::Entry::Key(usage));
+    let undo = match old {
+        keys::Entry::Key(u) | keys::Entry::Modifier(u) if keys::parse_usage(&back).is_ok() => {
+            format!(
+                "k500 remap {index} {}",
+                keys::usage_name(u).unwrap_or(&back)
+            )
+        }
+        _ => "k500 restore-keys <pasta do dump>".to_string(),
+    };
     Ok(format!(
-        "tecla {index}: {old} -> {key} (conferido). Para voltar: k500 remap {index} {old}\n"
+        "tecla {index}: {old_name} -> {now} (conferido). Para voltar: {undo}\n"
     ))
+}
+
+/// `k500 restore-keys <pasta>`: grava de volta a matriz salva por `k500 dump`.
+pub fn k500_restore_keys<T: Transport>(transport: T, dir: &str) -> Result<String, Error> {
+    use salamandra_driver_k500::{keys, Keyboard};
+    let path = std::path::Path::new(dir).join("keys-d4.bin");
+    let matrix = std::fs::read(&path).map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
+    keys::check_matrix_block(&matrix)?;
+    Keyboard::new(transport).update_keys(|_| Ok(matrix.clone()))?;
+    Ok("matriz restaurada e conferida\n".to_string())
 }
 
 /// Só leitura: assinatura, perfil e matriz de teclas do K500-B94.
@@ -1182,6 +1197,125 @@ mod k500_tests {
         let refused = k500_dump(again, dir.to_str().unwrap());
         std::fs::remove_dir_all(&dir).ok();
         assert!(refused.is_err(), "não pode sobrescrever o dump anterior");
+    }
+
+    /// Teclado de mentira que guarda a matriz: lê, grava e responde como o oficial espera.
+    struct KeyFake {
+        matrix: Vec<u8>,
+        pending: Vec<u8>,
+        writes: usize,
+    }
+
+    impl KeyFake {
+        fn new() -> Self {
+            let mut matrix = vec![0u8; 1024];
+            for i in 0..132 {
+                matrix[i * 4 + 3] = 0x04 + (i % 20) as u8;
+            }
+            matrix[4 * 4..4 * 4 + 4].copy_from_slice(&[4, 0, 0, 0xEA]); // tecla 4 é mídia
+            Self {
+                matrix,
+                pending: vec![],
+                writes: 0,
+            }
+        }
+    }
+
+    impl Transport for KeyFake {
+        fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
+            match (report[0], report[1]) {
+                (5, 0x81) => self.pending = [&[5u8][..], &[2, 0, 0, 0, 0, 28]].concat(),
+                (5, 0x84) => {
+                    let mut r = vec![0u8; 0x408];
+                    r[0] = 6;
+                    r[1] = 0x84;
+                    r[8..8 + 1024].copy_from_slice(&self.matrix);
+                    self.pending = r;
+                }
+                (6, 0x04) => {
+                    self.writes += 1;
+                    self.matrix = report[8..8 + 1024].to_vec();
+                }
+                _ => {}
+            }
+            Ok(())
+        }
+
+        fn get_feature(&mut self, _id: u8, size: usize) -> Result<Vec<u8>, Error> {
+            let mut r = self.pending.clone();
+            r.resize(size.max(r.len()), 0);
+            Ok(r)
+        }
+    }
+
+    /// Passa o mesmo teclado para vários comandos e depois o devolve.
+    struct Shared(std::rc::Rc<std::cell::RefCell<KeyFake>>);
+
+    impl Transport for Shared {
+        fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
+            self.0.borrow_mut().set_feature(report)
+        }
+        fn get_feature(&mut self, id: u8, size: usize) -> Result<Vec<u8>, Error> {
+            self.0.borrow_mut().get_feature(id, size)
+        }
+    }
+
+    fn shared() -> (Shared, std::rc::Rc<std::cell::RefCell<KeyFake>>) {
+        let kb = std::rc::Rc::new(std::cell::RefCell::new(KeyFake::new()));
+        (Shared(kb.clone()), kb)
+    }
+
+    #[test]
+    fn keys_lists_functions_and_never_writes() {
+        let (t, kb) = shared();
+        let text = k500_keys(t).unwrap();
+        assert!(text.contains("  0  a"), "{text}");
+        assert!(text.contains("mídia 0x00ea"), "{text}");
+        assert_eq!(kb.borrow().writes, 0);
+    }
+
+    #[test]
+    fn remap_changes_one_key_and_says_how_to_undo() {
+        let (t, kb) = shared();
+        let text = k500_remap(t, "1", "f5").unwrap();
+        assert!(text.contains("tecla 1: b -> f5"), "{text}");
+        assert!(text.contains("Para voltar: k500 remap 1 b"), "{text}");
+        assert_eq!(&kb.borrow().matrix[4..8], &[0, 0, 0, 0x3E]);
+        assert_eq!(kb.borrow().writes, 1);
+    }
+
+    #[test]
+    fn remap_refuses_bad_input_media_and_unknown_keys_without_writing() {
+        for (index, key) in [("999", "a"), ("x", "a"), ("1", "banana"), ("4", "a")] {
+            let (t, kb) = shared();
+            assert!(k500_remap(t, index, key).is_err(), "{index} {key}");
+            assert_eq!(kb.borrow().writes, 0, "{index} {key}");
+        }
+    }
+
+    #[test]
+    fn restore_keys_writes_the_saved_matrix_and_refuses_bad_files() {
+        let dir = std::env::temp_dir().join(format!("salamandra-restore-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (t, kb) = shared();
+        let saved = kb.borrow().matrix.clone();
+        k500_remap(t, "1", "f5").unwrap();
+        std::fs::write(dir.join("keys-d4.bin"), &saved).unwrap();
+        let (t, _) = (Shared(kb.clone()), ());
+        assert!(k500_restore_keys(t, dir.to_str().unwrap())
+            .unwrap()
+            .contains("restaurada"));
+        assert_eq!(kb.borrow().matrix, saved);
+        // Zerada ou de tamanho errado: nada é gravado.
+        let writes = kb.borrow().writes;
+        for bad in [vec![0u8; 1024], vec![1u8; 10]] {
+            std::fs::write(dir.join("keys-d4.bin"), bad).unwrap();
+            assert!(k500_restore_keys(Shared(kb.clone()), dir.to_str().unwrap()).is_err());
+        }
+        std::fs::remove_file(dir.join("keys-d4.bin")).unwrap();
+        assert!(k500_restore_keys(Shared(kb.clone()), dir.to_str().unwrap()).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(kb.borrow().writes, writes);
     }
 
     #[test]
