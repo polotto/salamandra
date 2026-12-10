@@ -171,7 +171,7 @@ pub fn connected_devices(registry: &Registry) -> Result<Vec<&'static DeviceInfo>
 /// Transporte do teclado K500-B94. Cada Feature Report vai para o dispositivo HID cujo
 /// descritor o declara: no Windows são handles separados, no macOS um só atende todos.
 pub struct K500Transport {
-    devices: Vec<(HidDevice, Vec<u8>)>,
+    devices: Vec<(HidDevice, Vec<(u8, usize)>)>,
 }
 
 impl K500Transport {
@@ -180,7 +180,7 @@ impl K500Transport {
             feature_reports, PRODUCT_ID, REPORT_COMMAND, REPORT_DATA, USAGE_PAGE, VENDOR_ID,
         };
         let api = HidApi::new().map_err(io)?;
-        let mut devices: Vec<(HidDevice, Vec<u8>)> = Vec::new();
+        let mut devices: Vec<(HidDevice, Vec<(u8, usize)>)> = Vec::new();
         let mut last_error: Option<String> = None;
         let mut seen = false;
         for info in api.device_list() {
@@ -206,13 +206,13 @@ impl K500Transport {
                     continue;
                 }
             };
-            let ids = feature_reports(&descriptor[..n])
-                .into_iter()
-                .map(|(id, _)| id)
-                .collect();
-            devices.push((device, ids));
+            devices.push((device, feature_reports(&descriptor[..n])));
         }
-        let has = |id: u8| devices.iter().any(|(_, ids)| ids.contains(&id));
+        let has = |id: u8| {
+            devices
+                .iter()
+                .any(|(_, reports)| reports.iter().any(|(r, _)| *r == id))
+        };
         if has(REPORT_COMMAND) && has(REPORT_DATA) {
             return Ok(Self { devices });
         }
@@ -230,11 +230,16 @@ impl K500Transport {
         )))
     }
 
-    fn device(&self, report_id: u8) -> Result<&HidDevice, Error> {
+    /// Dispositivo que declara o report, com o tamanho declarado (contando o ID).
+    fn device(&self, report_id: u8) -> Result<(&HidDevice, usize), Error> {
         self.devices
             .iter()
-            .find(|(_, ids)| ids.contains(&report_id))
-            .map(|(d, _)| d)
+            .find_map(|(d, reports)| {
+                reports
+                    .iter()
+                    .find(|(r, _)| *r == report_id)
+                    .map(|(_, len)| (d, *len))
+            })
             .ok_or_else(|| Error::Invalid(format!("report {report_id} não existe no teclado")))
     }
 }
@@ -244,16 +249,15 @@ impl Transport for K500Transport {
         let id = *report
             .first()
             .ok_or_else(|| Error::Invalid("report vazio".into()))?;
-        self.device(id)?.send_feature_report(report).map_err(io)
+        self.device(id)?.0.send_feature_report(report).map_err(io)
     }
 
     fn get_feature(&mut self, report_id: u8, size: usize) -> Result<Vec<u8>, Error> {
-        let mut buf = vec![0u8; size];
+        // O macOS só aceita o tamanho que o descritor declara; pedir mais dá erro.
+        let (device, declared) = self.device(report_id)?;
+        let mut buf = vec![0u8; size.min(declared)];
         buf[0] = report_id;
-        let n = self
-            .device(report_id)?
-            .get_feature_report(&mut buf)
-            .map_err(io)?;
+        let n = device.get_feature_report(&mut buf).map_err(io)?;
         buf.truncate(n);
         Ok(buf)
     }
