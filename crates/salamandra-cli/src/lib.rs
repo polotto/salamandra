@@ -23,6 +23,9 @@ uso: salamandra <comando>
   k500 led <padrão> [--speed 1-4] [--brightness 0-4] [--color 0-7]   GRAVA padrão, velocidade, brilho e cor (padrão 1 a 22; 7 = aleatória)
   k500 set-byte <índice> <hex>         GRAVA um byte do perfil (lê, troca 1 byte, regrava e confere)
   k500 restore <pasta>                 GRAVA de volta o perfil salvo por k500 dump
+  k500 keys                            lista a função de cada tecla da matriz (só leitura)
+  k500 remap <índice> <tecla>          GRAVA uma tecla da matriz (ex.: remap 1 f5; só tecla comum ou modificador)
+  k500 restore-keys <pasta>            GRAVA de volta a matriz salva por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
@@ -423,6 +426,19 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                     "gravado, mas a leitura difere do arquivo\n".to_string()
                 })
             }
+            ["keys"] => k500_keys(salamandra_hid::K500Transport::open()?),
+            ["remap", index, key] => {
+                k500_remap(salamandra_hid::K500Transport::open()?, index, key)
+            }
+            ["restore-keys", dir] => {
+                let path = std::path::Path::new(dir).join("keys-d4.bin");
+                let matrix = std::fs::read(&path).map_err(|e| Error::Io(e.to_string()))?;
+                salamandra_driver_k500::keys::check_matrix_block(&matrix)?;
+                let mut kb =
+                    salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+                kb.update_keys(|_| Ok(matrix.clone()))?;
+                Ok("matriz restaurada e conferida\n".to_string())
+            }
             ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
             _ => Err(invalid(
                 "uso: salamandra k500 <info|led|interfaces|probe|watch|dump <pasta>|set-byte <i> <hex>|restore <pasta>>",
@@ -434,6 +450,37 @@ pub fn run(args: &[String]) -> Result<String, Error> {
     }
     let mut mouse = salamandra_hid::open_model(model.as_deref().or(env_model.as_deref()))?;
     execute(&mut mouse, cmd, &a)
+}
+
+/// `k500 keys`: função de cada tecla da matriz, só leitura.
+pub fn k500_keys<T: Transport>(transport: T) -> Result<String, Error> {
+    use salamandra_driver_k500::{keys, page, Keyboard, KEY_SLOTS};
+    let mut kb = Keyboard::new(transport);
+    if !kb.is_k500()? {
+        return Err(invalid("não é um K500-B94"));
+    }
+    let matrix = kb.read_keys(page::KEYS)?;
+    let mut out = String::new();
+    for index in 0..KEY_SLOTS {
+        let entry = keys::resolve(&matrix, index)?;
+        if entry != keys::Entry::Empty {
+            say!(out, "{index:3}  {}", keys::describe(entry));
+        }
+    }
+    Ok(out)
+}
+
+/// `k500 remap <índice> <tecla>`: troca uma tecla da matriz, com as proteções do driver.
+pub fn k500_remap<T: Transport>(transport: T, index: &str, key: &str) -> Result<String, Error> {
+    use salamandra_driver_k500::{keys, Keyboard};
+    let index: usize = index.parse().map_err(|_| invalid("índice inválido"))?;
+    let usage = keys::parse_usage(key)?;
+    let mut kb = Keyboard::new(transport);
+    let before = kb.update_keys(|m| keys::with_key(m, index, usage))?;
+    let old = keys::describe(keys::resolve(&before, index)?);
+    Ok(format!(
+        "tecla {index}: {old} -> {key} (conferido). Para voltar: k500 remap {index} {old}\n"
+    ))
 }
 
 /// Só leitura: assinatura, perfil e matriz de teclas do K500-B94.

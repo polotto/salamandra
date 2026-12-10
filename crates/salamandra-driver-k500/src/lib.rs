@@ -53,6 +53,7 @@ pub const CMD_WRITE_KEYS: u8 = 0x04;
 
 /// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
 /// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
+pub mod keys;
 pub mod led;
 
 pub mod page {
@@ -193,6 +194,42 @@ impl<T: Transport> Keyboard<T> {
             .set_feature(&write_profile_report(page, block)?)?;
         std::thread::sleep(WRITE_DELAY);
         Ok(())
+    }
+
+    /// Grava a matriz de teclas (1024 bytes). Pausa depois, como o oficial (`Sleep`).
+    pub fn write_keys(&mut self, page: u8, matrix: &[u8]) -> Result<(), Error> {
+        self.transport
+            .set_feature(&write_keys_report(page, matrix)?)?;
+        std::thread::sleep(WRITE_DELAY);
+        Ok(())
+    }
+
+    /// Lê a matriz com as proteções (K500, matriz plausível, duas leituras iguais), deixa
+    /// `change` montar a nova, grava e confere a releitura. Devolve a matriz de antes.
+    pub fn update_keys(
+        &mut self,
+        change: impl FnOnce(&[u8]) -> Result<Vec<u8>, Error>,
+    ) -> Result<Vec<u8>, Error> {
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        let before = self.read_keys(page::KEYS)?;
+        keys::check_matrix_block(&before)?;
+        if self.read_keys(page::KEYS)? != before {
+            return Err(Error::Invalid(
+                "a matriz mudou entre duas leituras; tente de novo".into(),
+            ));
+        }
+        let matrix = change(&before)?;
+        keys::check_matrix_block(&matrix)?;
+        self.write_keys(page::KEYS, &matrix)?;
+        let after = self.read_keys(page::KEYS)?;
+        if after != matrix {
+            return Err(Error::Invalid(
+                "o teclado não ficou como o gravado; restaure com k500 restore-keys <pasta do dump>".into(),
+            ));
+        }
+        Ok(before)
     }
 
     /// Lê o perfil com as proteções (K500, marca `5A A5`, duas leituras iguais), deixa
@@ -346,6 +383,9 @@ mod tests {
                     r[1 + HEADER_LEN..1 + HEADER_LEN + data.len()].copy_from_slice(data);
                     self.pending = r;
                 }
+                (REPORT_DATA, CMD_WRITE_KEYS) => {
+                    self.keys = report[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].to_vec();
+                }
                 (REPORT_DATA, CMD_WRITE_PROFILE) => {
                     self.profile = report[1 + HEADER_LEN..1 + HEADER_LEN + PROFILE_LEN].to_vec();
                 }
@@ -447,6 +487,37 @@ mod tests {
         assert_eq!(r.len(), 0x408);
         assert_eq!(&r[..8], &[6, 4, 0xD4, 0, 0x40, 0, 0, 0]);
         assert_eq!(&r[8..8 + KEY_MATRIX_LEN], &matrix[..]);
+    }
+
+    fn with_real_matrix() -> Keyboard<FakeKb> {
+        let mut k = keyboard();
+        let mut m = vec![0u8; KEY_MATRIX_LEN];
+        for i in 0..KEY_SLOTS {
+            m[i * 4 + 3] = 0x04 + (i % 20) as u8;
+        }
+        k.transport.keys = m;
+        k
+    }
+
+    #[test]
+    fn update_keys_writes_one_entry_and_verifies() {
+        let mut k = with_real_matrix();
+        let before = k.update_keys(|m| keys::with_key(m, 3, 0x1D)).unwrap();
+        let now = k.read_keys(page::KEYS).unwrap();
+        assert_eq!(&now[12..16], &[0, 0, 0, 0x1D]);
+        assert_eq!(now[..12], before[..12]);
+        assert_eq!(now[16..], before[16..]);
+    }
+
+    #[test]
+    fn update_keys_refuses_a_bad_matrix_and_writes_nothing() {
+        let mut k = keyboard(); // matriz de teste quase vazia de teclas válidas
+        k.transport.keys = vec![0u8; KEY_MATRIX_LEN];
+        assert!(k.update_keys(|m| Ok(m.to_vec())).is_err());
+        assert!(k.transport.sent.iter().all(|r| r[1] != CMD_WRITE_KEYS));
+        let mut k = with_real_matrix();
+        assert!(k.update_keys(|m| keys::with_key(m, 500, 4)).is_err());
+        assert!(k.transport.sent.iter().all(|r| r[1] != CMD_WRITE_KEYS));
     }
 
     #[test]
