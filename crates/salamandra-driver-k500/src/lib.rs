@@ -25,6 +25,10 @@ pub const USAGE_PAGE: u16 = 0xFF00;
 /// Assinatura do modelo (`PSD=2,0,0,0,0,28` no `Cfg.ini`, conferida em `FUN_00444ed0`).
 pub const SIGNATURE: [u8; 6] = [2, 0, 0, 0, 0, 28];
 
+/// Resposta vista no K500-B94 real (macOS, 10/12/2026): `05 01 02 00 00 00`. O report 5 tem
+/// 6 bytes (ID e 5), então a assinatura vem sem o último byte do `Cfg.ini`.
+pub const OBSERVED_SIGNATURE: [u8; 6] = [1, 2, 0, 0, 0, 0];
+
 /// Report de comando curto (`FUN_004454d0`: `05 81 ...`).
 pub const REPORT_COMMAND: u8 = 0x05;
 /// Report de dados (`FUN_004452a0`, `FUN_00445210`).
@@ -163,7 +167,8 @@ impl<T: Transport> Keyboard<T> {
 
     /// `true` se a assinatura é a do K500-B94.
     pub fn is_k500(&mut self) -> Result<bool, Error> {
-        Ok(self.signature()? == SIGNATURE)
+        let sig = self.signature()?;
+        Ok(sig == SIGNATURE || sig == OBSERVED_SIGNATURE)
     }
 
     /// Bloco de perfil de 136 bytes da página (normalmente [`page::PROFILE`]).
@@ -191,7 +196,7 @@ impl<T: Transport> Keyboard<T> {
 
 /// Texto curto da assinatura, para uso futuro no CLI.
 pub fn describe_signature(sig: &[u8; 6]) -> String {
-    let verdict = if *sig == SIGNATURE {
+    let verdict = if *sig == SIGNATURE || *sig == OBSERVED_SIGNATURE {
         "K500-B94"
     } else {
         "assinatura desconhecida"

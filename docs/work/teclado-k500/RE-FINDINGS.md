@@ -120,3 +120,11 @@ precisam do teste com o `k500 info`.
   6 bytes (ID e 5). O Salamandra agora ajusta cada envio ao tamanho declarado (só descarta zeros).
   As leituras depois do envio falho dão `not ready`.
 - Faltava confirmar, com o envio de 6 bytes, qual é a assinatura de verdade.
+
+### Primeira leitura real (`salamandra k500 info`, macOS, 10/12/2026)
+- Com o envio de 6 bytes, a consulta `05 81` funciona e as leituras respondem.
+- Assinatura: `05 01 02 00 00 00` (ID e 5 bytes). Não é a `02 00 00 00 00 28` do `Cfg.ini`;
+  vale a observada (`OBSERVED_SIGNATURE`).
+- Página `0xB6`: 136 bytes, com a marca `5A A5` e valores como `03 03`, `55 55`, `07 44`.
+- Página `0xD4`: 1024 bytes, 255 deles não nulos.
+- Falta decodificar os campos (próximo passo: guardar os bytes brutos em arquivo para estudo).

@@ -404,7 +404,7 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
     let sig = kb.signature()?;
     let mut out = String::new();
     say!(out, "assinatura: {}", describe_signature(&sig));
-    if sig != salamandra_driver_k500::SIGNATURE {
+    if !kb.is_k500()? {
         // O USB ID já é o do K500-B94; a assinatura diferente só é anotada.
         say!(
             out,
