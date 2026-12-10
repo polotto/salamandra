@@ -191,3 +191,18 @@ Só análise do oficial; nada foi gravado no teclado.
 - Falta para gravar: tabela tecla -> número do LED (vem do `Cfg.ini`/layout), o sentido de cada um dos 5 grupos de cor
   e o conteúdo da tabela `0xB8`. Sem leitura, só o efeito visível no teclado confirma cada passo.
 
+### Matriz de teclas decodificada (leitura real do teclado, 10/12/2026)
+- 1024 bytes: 132 entradas de 4 bytes (`KEY_SLOTS = 0x84`), depois as entradas extras (índice `0x84 + n`).
+- Byte 0 = tipo. `00`: tecla comum, uso HID de teclado no byte 3. `02`: indireta, byte 3 = índice da entrada extra
+  (o Esc, por exemplo, é a entrada 0, que aponta para a extra 13, que vale `29`). `04`: mídia, uso de consumidor
+  de 16 bits nos bytes 2 e 3 (`0183` mídia, `ea` volume-, `e9` volume+, `e2` mudo, `b6` anterior, `b5` próxima,
+  `cd` tocar, `b7` parar, `018a` e-mail, `0223` página inicial, `0194` meu computador, `0192` calculadora).
+  `06`: modificador, `E0` a `E7` no byte 3. `0B`, `0C`, `0D`, `0E`, `12`, `20`: funções do teclado (luz, perfil,
+  macro); a entrada 65 (tipo `20`) é provavelmente a tecla Fn. As extras de 60 a 81 guardam essas funções (camada Fn).
+- As entradas são posições da matriz, não teclas na ordem do teclado. O nome vem do uso HID que cada uma guarda.
+- `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum ou
+  modificador (a entrada extra, quando a tecla é indireta); mídia, funções e macros não são trocadas.
+  A gravação lê duas vezes, exige matriz plausível (zerada por instantes após troca de luz não passa), regrava a
+  matriz inteira e confere a releitura. Ainda **não foi gravado no teclado real**: só testado com teclado de mentira.
+- Falta: macros (páginas `0xDC` a `0xE8`), mídia e funções por tecla, camada Fn.
+
