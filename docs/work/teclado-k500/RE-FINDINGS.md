@@ -136,3 +136,10 @@ precisam do teste com o `k500 info`.
 - Página `0xD4` (matriz de teclas): idêntica. Trocar o padrão de luz não a altera.
 - Próximo teste: trocar o padrão mais duas vezes, um dump por passo, e ver se o byte 13 sobe de 1 em 1
   (e o que acontece na volta ao início). Depois, o mesmo com brilho e velocidade.
+
+### Observação ao vivo (`k500 watch`, 10/12/2026)
+- Novo comando só de leitura: `salamandra k500 watch [segundos]` lê a página `0xB6` a cada 400 ms
+  e imprime cada byte que muda (`byte 13: 0x09 -> 0x0a`).
+- Em 8 s sem mexer no teclado, nenhum byte mudou: o perfil é estável e a leitura contínua não atrapalha.
+- Uso: rodar o comando e, em outro momento, trocar padrão de luz, brilho e velocidade no teclado
+  (Fn + teclas); cada troca mostra o byte correspondente. Isso fecha o mapa do perfil sem dumps manuais.
