@@ -17,7 +17,7 @@ use core_graphics::window::{
 };
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSScreen;
-use salamandra_driver_redragon::window::{neighbor, place, Rect, WindowCommand};
+use salamandra_driver_redragon::window::{neighbor, neighbors, place, Rect, WindowCommand};
 use salamandra_driver_redragon::Error;
 
 /// Área útil de cada tela (sem barra de menus e Dock).
@@ -58,6 +58,9 @@ const AX_SIZE: u32 = 2;
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXUIElementCreateApplication(pid: i32) -> Element;
+    fn AXUIElementCreateSystemWide() -> Element;
+    fn AXUIElementGetPid(e: Element, pid: *mut i32) -> i32;
+    fn AXUIElementSetMessagingTimeout(e: Element, seconds: f32) -> i32;
     fn AXUIElementCopyAttributeValue(e: Element, name: CFStringRef, value: *mut CFTypeRef) -> i32;
     fn AXUIElementSetAttributeValue(e: Element, name: CFStringRef, value: CFTypeRef) -> i32;
     fn AXUIElementPerformAction(e: Element, action: CFStringRef) -> i32;
@@ -88,10 +91,34 @@ fn set(of: &CFType, name: &'static str, value: CFTypeRef) -> bool {
     }
 }
 
+/// Espera máxima por resposta de um app. O padrão do sistema é 6 s: um app
+/// travado seguraria a fila de atalhos inteira.
+const AX_TIMEOUT: f32 = 0.3;
+
 fn application(pid: i32) -> Option<CFType> {
     unsafe {
         let e = AXUIElementCreateApplication(pid);
-        (!e.is_null()).then(|| CFType::wrap_under_create_rule(e))
+        if e.is_null() {
+            return None;
+        }
+        AXUIElementSetMessagingTimeout(e, AX_TIMEOUT);
+        Some(CFType::wrap_under_create_rule(e))
+    }
+}
+
+/// O app que recebe o teclado agora, segundo o sistema (não a janela do topo:
+/// painéis flutuantes de outro app ficam no topo sem ter o foco).
+fn focused_pid() -> Option<i32> {
+    unsafe {
+        let system = AXUIElementCreateSystemWide();
+        if system.is_null() {
+            return None;
+        }
+        let system = CFType::wrap_under_create_rule(system);
+        AXUIElementSetMessagingTimeout(system.as_CFTypeRef(), AX_TIMEOUT);
+        let app = attribute(&system, "AXFocusedApplication")?;
+        let mut pid = 0;
+        (AXUIElementGetPid(app.as_CFTypeRef(), &mut pid) == 0 && pid > 0).then_some(pid)
     }
 }
 
@@ -176,7 +203,7 @@ fn on_screen() -> Vec<(i32, Rect)> {
         .collect()
 }
 
-/// A janela do app `pid` que está naquele lugar.
+/// A janela do app `pid` que está naquele lugar (a de menor diferença).
 fn window_at(pid: i32, at: Rect) -> Option<CFType> {
     let windows = attribute(&application(pid)?, "AXWindows")?;
     if !windows.instance_of::<CFArray<*const c_void>>() {
@@ -184,33 +211,87 @@ fn window_at(pid: i32, at: Rect) -> Option<CFType> {
     }
     let list: CFArray<*const c_void> =
         unsafe { CFArray::wrap_under_get_rule(windows.as_CFTypeRef().cast()) };
-    let found = list
-        .iter()
+    list.iter()
         .map(|w| unsafe { CFType::wrap_under_get_rule(*w) })
-        .find(|w| {
-            frame(w).is_some_and(|f| {
-                [f.x - at.x, f.y - at.y, f.w - at.w, f.h - at.h]
-                    .iter()
-                    .all(|d| d.abs() < 2.0)
-            })
-        });
-    found
+        .filter_map(|w| {
+            let f = frame(&w)?;
+            let gap: f64 = [f.x - at.x, f.y - at.y, f.w - at.w, f.h - at.h]
+                .iter()
+                .map(|d| d.abs())
+                .sum();
+            // Margem para arredondamento e sombra; além disso não é a mesma janela.
+            (gap < 24.0).then_some((gap, w))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, w)| w)
+}
+
+/// Passa o foco para a janela `at` do app `owner`. Sem Acessibilidade no app
+/// (ou se ele não responde), ao menos traz o app para a frente.
+fn focus_window(owner: i32, at: Rect) -> bool {
+    let Some(app) = application(owner) else {
+        return activate(owner);
+    };
+    let target = window_at(owner, at);
+    let front = set(&app, "AXFrontmost", CFBoolean::true_value().as_CFTypeRef());
+    if let Some(target) = &target {
+        set(target, "AXMain", CFBoolean::true_value().as_CFTypeRef());
+        unsafe {
+            AXUIElementPerformAction(
+                target.as_CFTypeRef(),
+                CFString::from_static_string("AXRaise").as_concrete_TypeRef(),
+            );
+        }
+    }
+    (front || target.is_some()) || activate(owner)
+}
+
+/// Plano B sem Acessibilidade: pede ao sistema para ativar o app.
+fn activate(pid: i32) -> bool {
+    use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
+    NSRunningApplication::runningApplicationWithProcessIdentifier(pid).is_some_and(|app| {
+        #[allow(deprecated)]
+        app.activateWithOptions(NSApplicationActivationOptions::ActivateIgnoringOtherApps)
+    })
 }
 
 pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
     let none = || Error::Invalid("nenhuma janela em foco para organizar".into());
     let mut windows = on_screen();
-    let (pid, _) = *windows.first().ok_or_else(none)?;
     // Mexer na própria janela fora da thread principal derruba o app.
     let own = i32::try_from(std::process::id()).unwrap_or_default();
+    let pid = focused_pid()
+        .or_else(|| windows.first().map(|(p, _)| *p))
+        .ok_or_else(none)?;
     if pid == own {
         return Err(Error::Invalid(
             "o Salamandra não organiza a própria janela".into(),
         ));
     }
     windows.retain(|(owner, _)| *owner != own);
-    let focused =
-        attribute(&application(pid).ok_or_else(none)?, "AXFocusedWindow").ok_or_else(none)?;
+    // A janela do topo daquele app: serve de plano B quando o app não
+    // expõe a janela em foco pela Acessibilidade.
+    let seen = windows.iter().find(|(p, _)| *p == pid).map(|(_, r)| *r);
+    let focused = application(pid).and_then(|app| attribute(&app, "AXFocusedWindow"));
+    let current = focused.as_ref().and_then(frame).or(seen);
+
+    if let WindowCommand::Focus(side) = command {
+        let current = current.ok_or_else(none)?;
+        let others: Vec<Rect> = windows.iter().map(|(_, r)| *r).collect();
+        // Tenta as próximas candidatas se a primeira não aceita o foco.
+        for i in neighbors(current, &others, side).into_iter().take(4) {
+            let (owner, at) = windows[i];
+            if owner == pid && frame_matches(current, at) {
+                continue;
+            }
+            if focus_window(owner, at) {
+                return Ok(());
+            }
+        }
+        return Ok(());
+    }
+
+    let focused = focused.ok_or_else(none)?;
     if command == WindowCommand::Fullscreen {
         // Lê o estado atual e grava o contrário: o mesmo atalho entra e sai.
         let on = attribute(&focused, "AXFullScreen")
@@ -232,22 +313,6 @@ pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
     let beside = |side| neighbor(current, &others, side).map(|i| windows[i]);
 
     match command {
-        WindowCommand::Focus(side) => {
-            let Some((owner, at)) = beside(side) else {
-                return Ok(());
-            };
-            let target = window_at(owner, at).ok_or_else(none)?;
-            let app = application(owner).ok_or_else(none)?;
-            set(&app, "AXFrontmost", CFBoolean::true_value().as_CFTypeRef());
-            set(&target, "AXMain", CFBoolean::true_value().as_CFTypeRef());
-            unsafe {
-                AXUIElementPerformAction(
-                    target.as_CFTypeRef(),
-                    CFString::from_static_string("AXRaise").as_concrete_TypeRef(),
-                );
-            }
-            Ok(())
-        }
         WindowCommand::Move(side) if beside(side).is_some() => {
             let (owner, at) = beside(side).ok_or_else(none)?;
             let other = window_at(owner, at).ok_or_else(none)?;
@@ -260,4 +325,11 @@ pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
             set_frame(&focused, to)
         }
     }
+}
+
+/// Mesmo retângulo, com a folga de arredondamento.
+fn frame_matches(a: Rect, b: Rect) -> bool {
+    [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h]
+        .iter()
+        .all(|d| d.abs() < 2.0)
 }

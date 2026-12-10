@@ -68,26 +68,39 @@ impl Rect {
     }
 }
 
-/// Janela vizinha de `from` naquele lado. Janelas empilhadas (que cobrem mais
-/// da metade uma da outra) não contam como vizinhas.
-pub fn neighbor(from: Rect, others: &[Rect], side: Side) -> Option<usize> {
+/// Janelas candidatas de `from` naquele lado, da mais próxima para a mais longe.
+/// Conta o centro: janela sobreposta, mas deslocada para o lado, também vale
+/// (senão o foco emperra em quem fica por cima de outra). Janela com o mesmo
+/// centro (a própria, ou empilhada) nunca é candidata. A candidata precisa estar
+/// mais à frente do que ao lado, ou dividir linhas (colunas) com `from`.
+pub fn neighbors(from: Rect, others: &[Rect], side: Side) -> Vec<usize> {
     let (cx, cy) = from.center();
-    others
+    let mut found: Vec<(usize, f64)> = others
         .iter()
         .enumerate()
-        .filter(|(_, o)| from.overlap(**o) < (from.w * from.h).min(o.w * o.h) / 2.0)
         .filter_map(|(i, o)| {
             let (x, y) = o.center();
-            let (ahead, aside) = match side {
-                Side::Left => (cx - x, (y - cy).abs()),
-                Side::Right => (x - cx, (y - cy).abs()),
-                Side::Up => (cy - y, (x - cx).abs()),
-                Side::Down => (y - cy, (x - cx).abs()),
+            let (ahead, aside, shares) = match side {
+                Side::Left => (cx - x, (y - cy).abs(), spans(from.y, from.h, o.y, o.h)),
+                Side::Right => (x - cx, (y - cy).abs(), spans(from.y, from.h, o.y, o.h)),
+                Side::Up => (cy - y, (x - cx).abs(), spans(from.x, from.w, o.x, o.w)),
+                Side::Down => (y - cy, (x - cx).abs(), spans(from.x, from.w, o.x, o.w)),
             };
-            (ahead > 1.0).then_some((i, ahead + aside * 2.0))
+            (ahead > 1.0 && (shares || aside <= ahead)).then_some((i, ahead + aside * 2.0))
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(i, _)| i)
+        .collect();
+    found.sort_by(|a, b| a.1.total_cmp(&b.1));
+    found.into_iter().map(|(i, _)| i).collect()
+}
+
+/// A mais próxima de [`neighbors`].
+pub fn neighbor(from: Rect, others: &[Rect], side: Side) -> Option<usize> {
+    neighbors(from, others, side).first().copied()
+}
+
+/// Os dois trechos (início e tamanho) se cruzam.
+fn spans(a: f64, a_len: f64, b: f64, b_len: f64) -> bool {
+    a.max(b) < (a + a_len).min(b + b_len)
 }
 
 /// A tela onde está a maior parte da janela.
@@ -147,6 +160,29 @@ mod tests {
 
     fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
         Rect { x, y, w, h }
+    }
+
+    #[test]
+    fn overlapping_windows_are_reachable_but_stacked_ones_are_not() {
+        let from = rect(0.0, 0.0, 600.0, 800.0);
+        // Cobre metade de `from`, com o centro à direita: alcançável.
+        let over = rect(400.0, 100.0, 600.0, 600.0);
+        // Mesmo centro (empilhada): nunca.
+        let stacked = rect(100.0, 100.0, 400.0, 600.0);
+        let others = [from, over, stacked];
+        assert_eq!(neighbors(from, &others, Side::Right), vec![1]);
+        assert!(neighbors(from, &others, Side::Left).is_empty());
+    }
+
+    #[test]
+    fn a_window_mostly_above_is_not_to_the_left_and_candidates_come_in_order() {
+        let from = rect(500.0, 500.0, 300.0, 300.0);
+        let above = rect(490.0, 0.0, 300.0, 300.0);
+        let near = rect(100.0, 500.0, 300.0, 300.0);
+        let far = rect(-300.0, 500.0, 300.0, 300.0);
+        let others = [far, above, near];
+        assert_eq!(neighbors(from, &others, Side::Left), vec![2, 0]);
+        assert_eq!(neighbors(from, &others, Side::Up), vec![1]);
     }
 
     #[test]
