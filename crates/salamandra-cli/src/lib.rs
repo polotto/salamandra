@@ -19,6 +19,8 @@ uso: salamandra <comando>
   k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
   k500 probe                           diagnóstico: testa a leitura de cada report do teclado
   k500 watch [segundos]                mostra, ao vivo, os bytes do perfil que mudam (só leitura)
+  k500 led                             mostra o padrão de luz ativo e seus ajustes
+  k500 led <padrão> [--speed 1-4] [--brightness 0-4]   GRAVA padrão, velocidade e brilho (padrão 1 a 22)
   k500 set-byte <índice> <hex>         GRAVA um byte do perfil (lê, troca 1 byte, regrava e confere)
   k500 restore <pasta>                 GRAVA de volta o perfil salvo por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
@@ -392,6 +394,7 @@ pub fn run(args: &[String]) -> Result<String, Error> {
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
             ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
+            ["led", rest @ ..] => k500_led(salamandra_hid::K500Transport::open()?, rest),
             ["set-byte", index, value] => {
                 let index: usize = index.parse().map_err(|_| invalid("índice inválido"))?;
                 let value = u8::from_str_radix(value.trim_start_matches("0x"), 16)
@@ -422,7 +425,7 @@ pub fn run(args: &[String]) -> Result<String, Error> {
             }
             ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
             _ => Err(invalid(
-                "uso: salamandra k500 <info|interfaces|probe|watch|dump <pasta>|set-byte <i> <hex>|restore <pasta>>",
+                "uso: salamandra k500 <info|led|interfaces|probe|watch|dump <pasta>|set-byte <i> <hex>|restore <pasta>>",
             )),
         };
     }
@@ -461,6 +464,88 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
         keys.len(),
         keys.iter().filter(|b| **b != 0).count()
     );
+    Ok(out)
+}
+
+/// `k500 led`: sem argumentos, só mostra; com padrão e/ou ajustes, grava (com as proteções do driver).
+pub fn k500_led<T: Transport>(transport: T, args: &[&str]) -> Result<String, Error> {
+    use salamandra_driver_k500::{led, page, Keyboard};
+    let mut kb = Keyboard::new(transport);
+    if !kb.is_k500()? {
+        return Err(invalid("não é um K500-B94"));
+    }
+    let wants_change = !args.is_empty();
+    let mut pattern: Option<u8> = None;
+    let (mut speed, mut brightness) = (None, None);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        let number = |v: Option<&&str>| -> Result<u8, Error> {
+            v.and_then(|v| v.parse().ok())
+                .ok_or_else(|| invalid(format!("{arg} precisa de um número")))
+        };
+        match *arg {
+            "--speed" => speed = Some(number(it.next())?),
+            "--brightness" => brightness = Some(number(it.next())?),
+            n if n.parse::<u8>().is_ok() && pattern.is_none() => pattern = n.parse().ok(),
+            other => return Err(invalid(format!("argumento desconhecido: {other}"))),
+        }
+    }
+    let before = if wants_change {
+        kb.update_profile(|block| {
+            let target = match pattern {
+                Some(p) => p,
+                None => led::pattern(block)?,
+            };
+            let mut out = led::with_pattern(block, target)?;
+            if speed.is_some() || brightness.is_some() {
+                out = led::with_speed_brightness(&out, target, speed, brightness)?;
+            }
+            Ok(out)
+        })?
+    } else {
+        kb.read_profile(page::PROFILE)?
+    };
+    let now = if wants_change {
+        kb.read_profile(page::PROFILE)?
+    } else {
+        before.clone()
+    };
+    let active = led::pattern(&now)?;
+    let mut out = String::new();
+    if wants_change {
+        say!(
+            out,
+            "gravado e conferido. Para voltar: k500 led {} (padrão antes) ou k500 restore <pasta do dump>",
+            led::pattern(&before)?
+        );
+    }
+    say!(out, "padrão ativo: {active}");
+    match (led::settings(&now, active), led::capabilities(active)) {
+        (Ok(s), Some(c)) => {
+            say!(
+                out,
+                "velocidade: {}{}  brilho: {}{}  cor: {}",
+                s.speed,
+                if c.speed {
+                    ""
+                } else {
+                    " (este padrão não usa)"
+                },
+                s.brightness,
+                if c.brightness {
+                    ""
+                } else {
+                    " (este padrão não usa)"
+                },
+                if s.color == led::COLOR_RANDOM {
+                    "aleatória".to_string()
+                } else {
+                    s.color.to_string()
+                }
+            );
+        }
+        _ => say!(out, "este padrão não tem ajustes no perfil"),
+    }
     Ok(out)
 }
 
