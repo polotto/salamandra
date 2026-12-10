@@ -202,6 +202,12 @@ impl<T: Transport> Keyboard<T> {
         }
         let before = self.read_profile(page::PROFILE)?;
         check_profile_block(&before)?;
+        // Duas leituras iguais: o teclado não está no meio de uma troca.
+        if self.read_profile(page::PROFILE)? != before {
+            return Err(Error::Invalid(
+                "o perfil mudou entre duas leituras; tente de novo".into(),
+            ));
+        }
         let Some(old) = before.get(index).copied() else {
             return Err(Error::Invalid(format!(
                 "byte {index} fora do perfil (0 a {})",
@@ -235,9 +241,11 @@ impl<T: Transport> Keyboard<T> {
 /// Marca `5A A5` do perfil, vista nos bytes 6 e 7 da leitura real.
 pub fn check_profile_block(block: &[u8]) -> Result<(), Error> {
     check_len("perfil", block, PROFILE_LEN)?;
-    if block[6..8] != [0x5A, 0xA5] {
+    // A marca aparece no começo e perto do fim; uma leitura zerada (o teclado
+    // devolve zeros por instantes enquanto muda de padrão) não passa.
+    if block[6..8] != [0x5A, 0xA5] || block[129..131] != [0x5A, 0xA5] {
         return Err(Error::Invalid(
-            "perfil sem a marca 5A A5; nada foi gravado".into(),
+            "perfil sem a marca 5A A5 (leitura incompleta?); nada foi gravado".into(),
         ));
     }
     Ok(())
@@ -351,6 +359,8 @@ mod tests {
         let mut k = keyboard();
         k.transport.profile[6] = 0x5A;
         k.transport.profile[7] = 0xA5;
+        k.transport.profile[129] = 0x5A;
+        k.transport.profile[130] = 0xA5;
         k
     }
 
