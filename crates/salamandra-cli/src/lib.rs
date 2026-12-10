@@ -18,6 +18,7 @@ uso: salamandra <comando>
   devices                              lista os dispositivos conectados e o que cada um faz
   k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
   k500 probe                           diagnóstico: testa a leitura de cada report do teclado
+  k500 watch [segundos]                mostra, ao vivo, os bytes do perfil que mudam (só leitura)
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
@@ -388,9 +389,10 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                 })
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
+            ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
             ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
             _ => Err(invalid(
-                "uso: salamandra k500 <info|interfaces|probe|dump <pasta>>",
+                "uso: salamandra k500 <info|interfaces|probe|watch|dump <pasta>>",
             )),
         };
     }
@@ -430,6 +432,48 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
         keys.iter().filter(|b| **b != 0).count()
     );
     Ok(out)
+}
+
+/// Bytes que mudaram entre duas leituras: (índice, antes, depois).
+pub fn changed_bytes(old: &[u8], new: &[u8]) -> Vec<(usize, u8, u8)> {
+    old.iter()
+        .zip(new)
+        .enumerate()
+        .filter(|(_, (a, b))| a != b)
+        .map(|(i, (a, b))| (i, *a, *b))
+        .collect()
+}
+
+/// Só leitura: lê o perfil do K500-B94 a cada 400 ms e imprime o que muda
+/// (por exemplo, ao trocar o padrão de luz no teclado). Para com Ctrl+C ou
+/// depois de `seconds` (padrão: 120).
+pub fn k500_watch(seconds: Option<&str>) -> Result<(), Error> {
+    use salamandra_driver_k500::{page, Keyboard};
+    let limit = match seconds {
+        Some(s) => s
+            .parse::<u64>()
+            .map_err(|_| invalid("segundos inválidos"))?,
+        None => 120,
+    };
+    let mut kb = Keyboard::new(salamandra_hid::K500Transport::open()?);
+    let mut last = kb.read_profile(page::PROFILE)?;
+    println!(
+        "observando o perfil (0x{:02x}) por {limit} s; mude algo no teclado (Ctrl+C para sair)",
+        page::PROFILE
+    );
+    let started = std::time::Instant::now();
+    while started.elapsed().as_secs() < limit {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let now = kb.read_profile(page::PROFILE)?;
+        for (i, before, after) in changed_bytes(&last, &now) {
+            println!(
+                "{:>6.1}s  byte {i:>3}: 0x{before:02x} -> 0x{after:02x}",
+                started.elapsed().as_secs_f32()
+            );
+        }
+        last = now;
+    }
+    Ok(())
 }
 
 /// Só leitura: grava as páginas brutas em `<pasta>/profile-b6.bin` e `keys-d4.bin`,
@@ -982,5 +1026,14 @@ mod k500_tests {
         let text = k500_info(fake).unwrap();
         assert!(text.contains("aviso: assinatura diferente"), "{text}");
         assert!(text.contains("perfil (0xb6)"), "{text}");
+    }
+
+    #[test]
+    fn changed_bytes_lists_only_the_differences() {
+        assert_eq!(
+            changed_bytes(&[1, 2, 3, 4], &[1, 9, 3, 5]),
+            vec![(1, 2, 9), (3, 4, 5)]
+        );
+        assert!(changed_bytes(&[1, 2], &[1, 2]).is_empty());
     }
 }
