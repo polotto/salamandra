@@ -53,6 +53,8 @@ pub const CMD_WRITE_KEYS: u8 = 0x04;
 
 /// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
 /// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
+pub mod led;
+
 pub mod page {
     pub const PROFILE: u8 = 0xB6;
     pub const RGB_TABLE: u8 = 0xB8;
@@ -191,6 +193,35 @@ impl<T: Transport> Keyboard<T> {
             .set_feature(&write_profile_report(page, block)?)?;
         std::thread::sleep(WRITE_DELAY);
         Ok(())
+    }
+
+    /// Lê o perfil com as proteções (K500, marca `5A A5`, duas leituras iguais), deixa
+    /// `change` montar o novo bloco, grava e confere a releitura. Devolve o bloco de antes.
+    pub fn update_profile(
+        &mut self,
+        change: impl FnOnce(&[u8]) -> Result<Vec<u8>, Error>,
+    ) -> Result<Vec<u8>, Error> {
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        let before = self.read_profile(page::PROFILE)?;
+        check_profile_block(&before)?;
+        if self.read_profile(page::PROFILE)? != before {
+            return Err(Error::Invalid(
+                "o perfil mudou entre duas leituras; tente de novo".into(),
+            ));
+        }
+        let block = change(&before)?;
+        check_profile_block(&block)?;
+        self.write_profile(page::PROFILE, &block)?;
+        let after = self.read_profile(page::PROFILE)?;
+        if after != block {
+            return Err(Error::Invalid(format!(
+                "o teclado não ficou como o gravado; restaure com o backup. antes: {}",
+                hex(&before)
+            )));
+        }
+        Ok(before)
     }
 
     /// Troca um byte do perfil: lê, confere, grava o bloco inteiro e lê de novo.
@@ -372,6 +403,27 @@ mod tests {
         let mut want = before;
         want[13] = 0x0C;
         assert_eq!(k.transport.profile, want);
+    }
+
+    #[test]
+    fn update_profile_writes_only_what_the_led_module_changes() {
+        let mut k = marked();
+        let before = k.transport.profile.clone();
+        k.update_profile(|b| led::with_speed_brightness(b, 14, Some(3), Some(1)))
+            .unwrap();
+        let diff: Vec<_> = (0..before.len())
+            .filter(|i| before[*i] != k.transport.profile[*i])
+            .collect();
+        assert_eq!(diff, vec![57]);
+        assert_eq!(k.transport.profile[57], 0x31);
+        // Valor inválido: nada é gravado.
+        let writes = k.transport.sent.len();
+        assert!(k
+            .update_profile(|b| led::with_speed_brightness(b, 14, Some(9), None))
+            .is_err());
+        assert!(k.transport.sent[writes..]
+            .iter()
+            .all(|r| r[1] != CMD_WRITE_PROFILE));
     }
 
     #[test]

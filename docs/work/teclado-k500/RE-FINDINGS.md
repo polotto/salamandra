@@ -152,13 +152,21 @@ precisam do teste com o `k500 info`.
 - Proteções do comando: só K500, exige a marca `5A A5` nos bytes 6 e 7, índice dentro do bloco, confere a releitura.
   `k500 restore <pasta>` regrava um `k500 dump`.
 
-### Mapa do perfil de luz (confirmado por gravação, macOS, 10/12/2026)
-- Byte 13: número do padrão de luz (1 em diante). Gravar o byte troca o padrão.
-- A partir do byte 30: um par de bytes por padrão (`n` = padrão, de 1 em diante): bytes `30 + 2(n-1)` e `31 + 2(n-1)`.
-  Padrão 10 = bytes 48 e 49, padrão 11 = bytes 50 e 51, padrão 14 = bytes 56 e 57.
-- Segundo byte do par: nibble alto = **brilho** (0 a 4), nibble baixo = **velocidade** (0 lento a 4 rápido).
-  Teste no byte 57 (padrão 14): `0x04` luz lenta, `0x40` brilho zero, `0x44` rápido e brilho máximo (dono observando).
-  Valores fora de 0 a 4 não foram confirmados; não usar.
-- Primeiro byte do par (`07`, `03`, `00`, `01`): papel ainda desconhecido (código do efeito ou flags).
+### Mapa do perfil de luz (gravação no teclado + `FUN_0040d260` + `Cfg.ini`, 10/12/2026)
+- Byte 13: índice do padrão de luz, o mesmo número do `LedOpt<n>` do `Cfg.ini` (1 em diante). Visto no teclado:
+  o padrão `0x0c` (12, "Reaction" no `text.xml`) só acende ao apertar tecla.
+- Os pares ficam a partir do byte 30 (o oficial começa em `0x16` e o dump tem 8 bytes antes, ou seja, dump = oficial + 8).
+  Padrão `n` (1 a 20): bytes `30 + 2(n-1)` e `31 + 2(n-1)`. Padrões 21 (jogo) e 22 (desligado) não têm par.
+- Primeiro byte do par (`FUN_0040d260`): nibble baixo = **cor** (índice na paleta; `07` = cor aleatória), nibble alto =
+  **direção** (todos os modos do `Cfg.ini` têm direção desligada, então fica `0`).
+- Segundo byte do par: nibble alto = **velocidade** (`SpeedHW=1,2,3,4`), nibble baixo = **brilho** (`LightHW=0,1,2,3,4`).
+  Padrão de fábrica `LEDParam`: `07 23` (cor aleatória, velocidade 2, brilho 3).
+- Confirmação no teclado (byte 57, padrão 14): `0x04` luz lenta, `0x40` brilho zero, `0x44` rápido e brilho máximo.
+  No `watch`: brilho mínimo `03`->`00`, brilho máximo `00`->`04`, velocidade máxima `04`->`44`.
+  (Uma versão anterior desta nota tinha os nibbles trocados; está corrigido.)
+- A velocidade mínima que as teclas Fn geram é 0, fora do `SpeedHW` do oficial (1 a 4). Ao gravar, o Salamandra só usa 1 a 4.
+- Flags por modo (`LedOpt`, colunas: índice, código de hardware, velocidade, brilho, direção, cor aleatória, cor):
+  só os modos com a flag ligada aceitam aquele ajuste (por exemplo, modo 1 não tem velocidade).
 - Cuidado: ao trocar brilho ou padrão no teclado, a leitura do perfil volta zerada por cerca de 0,4 s
-  (bytes 55 a 132). O `set-byte` agora exige a marca `5A A5` nos bytes 6 e 129, e duas leituras iguais.
+  (bytes 55 a 132). O `set-byte` exige a marca `5A A5` nos bytes 6 e 129, e duas leituras iguais.
+- Em aberto: onde o oficial grava o código de hardware do efeito (`LedOpt` coluna 2); o byte 13 guarda o índice, não o código.
