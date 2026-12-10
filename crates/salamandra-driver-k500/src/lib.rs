@@ -428,3 +428,110 @@ mod driver_tests {
         assert!(DRIVER.probe(&i).is_none());
     }
 }
+
+/// Papel de uma interface HID do teclado, pelo tamanho do maior Feature Report que ela
+/// declara (com o byte do report ID). O oficial escolhe assim (`FUN_00444ed0`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// Report 6, `0x408` bytes: páginas de dados.
+    Data,
+    /// Report 5, 6 bytes: consultas.
+    Command,
+    /// Report 8, `0x17E` bytes: modo música.
+    Music,
+}
+
+impl Role {
+    pub fn from_feature_len(len: usize) -> Option<Self> {
+        match len {
+            0x408 => Some(Self::Data),
+            // 6 no oficial (`FUN_00444ed0`); as consultas enviam 7 ou 9 bytes, então
+            // aceita de 6 a 9 até conferir o descritor real do teclado.
+            6..=9 => Some(Self::Command),
+            0x17E => Some(Self::Music),
+            _ => None,
+        }
+    }
+}
+
+/// Maior Feature Report do descritor, em bytes, contando o report ID (como o
+/// `FeatureReportLength` do Windows). 0 se não houver Feature.
+pub fn feature_report_len(descriptor: &[u8]) -> usize {
+    let (mut size, mut count, mut has_id) = (0usize, 0usize, false);
+    // Bits por report ID (0 = sem ID).
+    let mut bits: Vec<(u8, usize)> = Vec::new();
+    let mut id = 0u8;
+    let mut i = 0;
+    while i < descriptor.len() {
+        let b = descriptor[i];
+        if b == 0xFE {
+            // Item longo: o byte seguinte é o tamanho dos dados.
+            i += 3 + descriptor.get(i + 1).copied().unwrap_or(0) as usize;
+            continue;
+        }
+        let n = match b & 3 {
+            3 => 4,
+            k => k as usize,
+        };
+        let mut value = 0usize;
+        for k in 0..n {
+            value |= (descriptor.get(i + 1 + k).copied().unwrap_or(0) as usize) << (8 * k);
+        }
+        match b & 0xFC {
+            0x74 => size = value,
+            0x94 => count = value,
+            0x84 => {
+                id = value as u8;
+                has_id = true;
+            }
+            0xB0 => match bits.iter_mut().find(|(r, _)| *r == id) {
+                Some((_, total)) => *total += size * count,
+                None => bits.push((id, size * count)),
+            },
+            _ => {}
+        }
+        i += 1 + n;
+    }
+    bits.iter()
+        .map(|(_, b)| b.div_ceil(8) + usize::from(has_id))
+        .max()
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod descriptor_tests {
+    use super::*;
+
+    /// Descritor mínimo: um Feature de `len - 1` bytes com o report ID dado.
+    fn descriptor(id: u8, payload: u16) -> Vec<u8> {
+        let mut d = vec![
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, id, 0x75, 0x08,
+        ];
+        d.extend([0x96, payload as u8, (payload >> 8) as u8]);
+        d.extend([0x09, 0x01, 0xB1, 0x02, 0xC0]);
+        d
+    }
+
+    #[test]
+    fn measures_the_feature_report_with_its_id_byte() {
+        assert_eq!(feature_report_len(&descriptor(6, 0x407)), 0x408);
+        assert_eq!(feature_report_len(&descriptor(5, 5)), 6);
+        assert_eq!(feature_report_len(&descriptor(8, 0x17D)), 0x17E);
+    }
+
+    #[test]
+    fn maps_lengths_to_roles() {
+        assert_eq!(Role::from_feature_len(0x408), Some(Role::Data));
+        assert_eq!(Role::from_feature_len(6), Some(Role::Command));
+        assert_eq!(Role::from_feature_len(0x17E), Some(Role::Music));
+        assert_eq!(Role::from_feature_len(7), Some(Role::Command));
+        assert_eq!(Role::from_feature_len(9), Some(Role::Command));
+        assert_eq!(Role::from_feature_len(3), None);
+    }
+
+    #[test]
+    fn a_descriptor_without_feature_has_length_zero() {
+        assert_eq!(feature_report_len(&[0x05, 0x01, 0x09, 0x06]), 0);
+        assert_eq!(feature_report_len(&[]), 0);
+    }
+}

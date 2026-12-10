@@ -15,6 +15,7 @@ name = "salamandra"
 path = "src/main.rs"
 
 [dependencies]
+salamandra-driver-k500 = { path = "../salamandra-driver-k500" }
 salamandra-device = { path = "../salamandra-device" }
 salamandra-drivers = { path = "../salamandra-drivers" }
 salamandra-driver-redragon = { path = "../salamandra-driver-redragon" }

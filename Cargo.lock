@@ -1967,6 +1967,7 @@ name = "salamandra-cli"
 version = "0.4.1"
 dependencies = [
  "salamandra-device",
+ "salamandra-driver-k500",
  "salamandra-driver-redragon",
  "salamandra-drivers",
  "salamandra-hid",
@@ -2007,6 +2008,7 @@ version = "0.4.1"
 dependencies = [
  "hidapi",
  "salamandra-device",
+ "salamandra-driver-k500",
  "salamandra-driver-redragon",
 ]
 

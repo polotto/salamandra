@@ -168,6 +168,93 @@ pub fn connected_devices(registry: &Registry) -> Result<Vec<&'static DeviceInfo>
     Ok(found)
 }
 
+/// Transporte do teclado K500-B94: o oficial usa uma interface para consultas (report 5)
+/// e outra para dados (report 6). Cada uma é escolhida pelo maior Feature Report que declara.
+pub struct K500Transport {
+    command: HidDevice,
+    data: HidDevice,
+}
+
+impl K500Transport {
+    pub fn open() -> Result<Self, Error> {
+        use salamandra_driver_k500::{feature_report_len, Role, PRODUCT_ID, USAGE_PAGE, VENDOR_ID};
+        let api = HidApi::new().map_err(io)?;
+        let (mut command, mut data) = (None, None);
+        let mut last_error: Option<String> = None;
+        for info in api.device_list() {
+            if info.vendor_id() != VENDOR_ID
+                || info.product_id() != PRODUCT_ID
+                || info.usage_page() != USAGE_PAGE
+            {
+                continue;
+            }
+            let device = match info.open_device(&api) {
+                Ok(d) => d,
+                Err(e) => {
+                    last_error = Some(format!("abrir: {e}"));
+                    continue;
+                }
+            };
+            let mut descriptor = [0u8; 4096];
+            let n = match device.get_report_descriptor(&mut descriptor) {
+                Ok(n) => n,
+                Err(e) => {
+                    last_error = Some(format!("descritor: {e}"));
+                    continue;
+                }
+            };
+            match Role::from_feature_len(feature_report_len(&descriptor[..n])) {
+                Some(Role::Command) if command.is_none() => command = Some(device),
+                Some(Role::Data) if data.is_none() => data = Some(device),
+                _ => {}
+            }
+        }
+        match (command, data) {
+            (Some(command), Some(data)) => Ok(Self { command, data }),
+            (None, None) if last_error.is_none() => Err(Error::NotFound),
+            _ => Err(Error::Io(format!(
+                "o teclado foi achado, mas não as duas interfaces de configuração{}{}",
+                last_error.map_or(String::new(), |e| format!(" ({e})")),
+                if cfg!(target_os = "linux") {
+                    ". No Linux, instale a regra udev do projeto."
+                } else {
+                    ""
+                }
+            ))),
+        }
+    }
+
+    fn device(&self, report_id: u8) -> Result<&HidDevice, Error> {
+        match report_id {
+            salamandra_driver_k500::REPORT_COMMAND => Ok(&self.command),
+            salamandra_driver_k500::REPORT_DATA => Ok(&self.data),
+            other => Err(Error::Invalid(format!(
+                "report {other} não existe no teclado"
+            ))),
+        }
+    }
+}
+
+impl Transport for K500Transport {
+    fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
+        let id = *report
+            .first()
+            .ok_or_else(|| Error::Invalid("report vazio".into()))?;
+        self.device(id)?.send_feature_report(report).map_err(io)
+    }
+
+    fn get_feature(&mut self, report_id: u8, size: usize) -> Result<Vec<u8>, Error> {
+        let mut buf = vec![0u8; size];
+        buf[0] = report_id;
+        let n = self
+            .device(report_id)?
+            .get_feature_report(&mut buf)
+            .map_err(io)?;
+        buf.truncate(n);
+        Ok(buf)
+    }
+}
+
 /// Modelos que o Salamandra conhece, para listar na interface.
 pub fn known_models() -> &'static [DeviceSpec] {
     MODELS

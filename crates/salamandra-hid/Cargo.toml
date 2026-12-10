@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+salamandra-driver-k500 = { path = "../salamandra-driver-k500" }
 salamandra-device = { path = "../salamandra-device" }
 hidapi = { version = "2.6.7", features = ["macos-shared-device"] }
 salamandra-driver-redragon = { path = "../salamandra-driver-redragon" }
