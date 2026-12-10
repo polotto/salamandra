@@ -1,5 +1,5 @@
 import { invoke, listen, type Unlisten } from "./bridge";
-import type { ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
+import type { LightState, ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
 
 export const connect = (model?: string) => invoke<Snapshot>("connect", { model });
 export const connectedMice = () => invoke<ConnectedMouse[]>("connected_mice");
@@ -35,3 +35,6 @@ export const openPermissionSettings = (id: string) => invoke<null>("open_permiss
 export const autostartEnabled = () => invoke<boolean>("autostart_enabled");
 export const setAutostart = (enabled: boolean) => invoke<null>("set_autostart", { enabled });
 export const onKeyboardError = (fn: (message: string) => void) => listen<string>("keyboard-error", fn);
+export const keyboardLight = () => invoke<LightState>("keyboard_light");
+export const setKeyboardLight = (pattern: number, speed: number | null, brightness: number | null) =>
+  invoke<LightState>("set_keyboard_light", { pattern, speed, brightness });

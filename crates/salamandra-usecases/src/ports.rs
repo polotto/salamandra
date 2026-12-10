@@ -18,3 +18,13 @@ pub trait Files {
     /// Caminho de um arquivo de configuração do app.
     fn config_path(&self, name: &str) -> String;
 }
+
+/// Monta o novo bloco de perfil a partir do atual.
+pub type ProfileChange<'a> = &'a dyn Fn(&[u8]) -> Result<Vec<u8>, Error>;
+
+/// Teclado K500-B94: só o bloco de perfil, que guarda a luz.
+pub trait KeyboardGateway {
+    fn read_profile(&self) -> Result<Vec<u8>, Error>;
+    /// Lê com as proteções do driver, aplica `change` e grava o resultado conferido.
+    fn update_profile(&self, change: ProfileChange) -> Result<(), Error>;
+}
