@@ -16,6 +16,8 @@ uso: salamandra <comando>
 
   --model <id>                         escolhe o modelo quando há mais de um mouse (ou SALAMANDRA_MODEL)
   devices                              lista os dispositivos conectados e o que cada um faz
+  k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
+  k500 probe                           diagnóstico: testa a leitura de cada report do teclado
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
@@ -376,7 +378,16 @@ pub fn run(args: &[String]) -> Result<String, Error> {
     if cmd == "k500" {
         return match a.as_slice() {
             ["info"] => k500_info(salamandra_hid::K500Transport::open()?),
-            _ => Err(invalid("uso: salamandra k500 info")),
+            ["interfaces"] => {
+                let lines = salamandra_hid::k500_interfaces()?;
+                Ok(if lines.is_empty() {
+                    "nenhuma interface do teclado\n".to_string()
+                } else {
+                    lines.join("\n") + "\n"
+                })
+            }
+            ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
+            _ => Err(invalid("uso: salamandra k500 <info|interfaces|probe>")),
         };
     }
     if cmd == "devices" {
@@ -394,8 +405,11 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
     let mut out = String::new();
     say!(out, "assinatura: {}", describe_signature(&sig));
     if !kb.is_k500()? {
-        say!(out, "não é um K500-B94: nada mais foi lido");
-        return Ok(out);
+        // O USB ID já é o do K500-B94; a assinatura diferente só é anotada.
+        say!(
+            out,
+            "aviso: assinatura diferente da esperada; seguindo só com leitura"
+        );
     }
     say!(
         out,
@@ -905,13 +919,13 @@ mod k500_tests {
     }
 
     #[test]
-    fn info_stops_on_an_unknown_signature() {
+    fn info_notes_an_unknown_signature_and_keeps_reading() {
         let fake = Fake {
             last: vec![],
             signature: [9, 9, 9, 9, 9, 9],
         };
         let text = k500_info(fake).unwrap();
-        assert!(text.contains("não é um K500-B94"), "{text}");
-        assert!(!text.contains("perfil"));
+        assert!(text.contains("aviso: assinatura diferente"), "{text}");
+        assert!(text.contains("perfil (0xb6)"), "{text}");
     }
 }

@@ -25,6 +25,10 @@ pub const USAGE_PAGE: u16 = 0xFF00;
 /// Assinatura do modelo (`PSD=2,0,0,0,0,28` no `Cfg.ini`, conferida em `FUN_00444ed0`).
 pub const SIGNATURE: [u8; 6] = [2, 0, 0, 0, 0, 28];
 
+/// Resposta vista no K500-B94 real (macOS, 10/12/2026): `05 01 02 00 00 00`. O report 5 tem
+/// 6 bytes (ID e 5), então a assinatura vem sem o último byte do `Cfg.ini`.
+pub const OBSERVED_SIGNATURE: [u8; 6] = [1, 2, 0, 0, 0, 0];
+
 /// Report de comando curto (`FUN_004454d0`: `05 81 ...`).
 pub const REPORT_COMMAND: u8 = 0x05;
 /// Report de dados (`FUN_004452a0`, `FUN_00445210`).
@@ -150,17 +154,21 @@ impl<T: Transport> Keyboard<T> {
         self.transport.set_feature(&signature_report())?;
         std::thread::sleep(self.read_delay);
         let r = self.transport.get_feature(REPORT_COMMAND, 7)?;
-        if r.len() < 7 || r[0] != REPORT_COMMAND {
+        // O descritor do teclado declara o report 5 com 6 bytes (ID e 5 de dados), então o
+        // macOS devolve só isso; sobra zero à direita.
+        if r.len() < 6 || r[0] != REPORT_COMMAND {
             return Err(Error::BadResponse(r));
         }
         let mut sig = [0u8; 6];
-        sig.copy_from_slice(&r[1..7]);
+        let n = (r.len() - 1).min(6);
+        sig[..n].copy_from_slice(&r[1..1 + n]);
         Ok(sig)
     }
 
     /// `true` se a assinatura é a do K500-B94.
     pub fn is_k500(&mut self) -> Result<bool, Error> {
-        Ok(self.signature()? == SIGNATURE)
+        let sig = self.signature()?;
+        Ok(sig == SIGNATURE || sig == OBSERVED_SIGNATURE)
     }
 
     /// Bloco de perfil de 136 bytes da página (normalmente [`page::PROFILE`]).
@@ -188,7 +196,7 @@ impl<T: Transport> Keyboard<T> {
 
 /// Texto curto da assinatura, para uso futuro no CLI.
 pub fn describe_signature(sig: &[u8; 6]) -> String {
-    let verdict = if *sig == SIGNATURE {
+    let verdict = if *sig == SIGNATURE || *sig == OBSERVED_SIGNATURE {
         "K500-B94"
     } else {
         "assinatura desconhecida"
@@ -429,36 +437,12 @@ mod driver_tests {
     }
 }
 
-/// Papel de uma interface HID do teclado, pelo tamanho do maior Feature Report que ela
-/// declara (com o byte do report ID). O oficial escolhe assim (`FUN_00444ed0`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    /// Report 6, `0x408` bytes: páginas de dados.
-    Data,
-    /// Report 5, 6 bytes: consultas.
-    Command,
-    /// Report 8, `0x17E` bytes: modo música.
-    Music,
-}
-
-impl Role {
-    pub fn from_feature_len(len: usize) -> Option<Self> {
-        match len {
-            0x408 => Some(Self::Data),
-            // 6 no oficial (`FUN_00444ed0`); as consultas enviam 7 ou 9 bytes, então
-            // aceita de 6 a 9 até conferir o descritor real do teclado.
-            6..=9 => Some(Self::Command),
-            0x17E => Some(Self::Music),
-            _ => None,
-        }
-    }
-}
-
-/// Maior Feature Report do descritor, em bytes, contando o report ID (como o
-/// `FeatureReportLength` do Windows). 0 se não houver Feature.
-pub fn feature_report_len(descriptor: &[u8]) -> usize {
-    let (mut size, mut count, mut has_id) = (0usize, 0usize, false);
-    // Bits por report ID (0 = sem ID).
+/// Feature Reports que o descritor declara: `(report ID, bytes contando o ID)`, em ordem
+/// de ID. No Windows cada função do teclado é um handle; no macOS o descritor das
+/// interfaces junta tudo (1032 bytes no maior, visto no teclado real), então quem
+/// escolhe o dispositivo é o ID do report, não o tamanho.
+pub fn feature_reports(descriptor: &[u8]) -> Vec<(u8, usize)> {
+    let (mut size, mut count) = (0usize, 0usize);
     let mut bits: Vec<(u8, usize)> = Vec::new();
     let mut id = 0u8;
     let mut i = 0;
@@ -480,10 +464,7 @@ pub fn feature_report_len(descriptor: &[u8]) -> usize {
         match b & 0xFC {
             0x74 => size = value,
             0x94 => count = value,
-            0x84 => {
-                id = value as u8;
-                has_id = true;
-            }
+            0x84 => id = value as u8,
             0xB0 => match bits.iter_mut().find(|(r, _)| *r == id) {
                 Some((_, total)) => *total += size * count,
                 None => bits.push((id, size * count)),
@@ -492,18 +473,57 @@ pub fn feature_report_len(descriptor: &[u8]) -> usize {
         }
         i += 1 + n;
     }
-    bits.iter()
-        .map(|(_, b)| b.div_ceil(8) + usize::from(has_id))
-        .max()
-        .unwrap_or(0)
+    bits.sort_unstable_by_key(|(r, _)| *r);
+    bits.into_iter()
+        .map(|(r, b)| (r, b.div_ceil(8) + usize::from(r != 0)))
+        .collect()
+}
+
+/// Ajusta um report ao tamanho que o descritor declara (contando o ID). Zeros à direita
+/// além disso são descartados; dado diferente de zero ali é erro, nunca é cortado. Alguns
+/// sistemas (macOS) recusam o envio com tamanho diferente do declarado.
+pub fn fit_report(report: &[u8], declared: usize) -> Result<&[u8], Error> {
+    if report.len() <= declared {
+        return Ok(report);
+    }
+    if report[declared..].iter().any(|b| *b != 0) {
+        return Err(Error::Invalid(format!(
+            "o report {} tem {} bytes e o teclado declara {declared}",
+            report.first().copied().unwrap_or(0),
+            report.len()
+        )));
+    }
+    Ok(&report[..declared])
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn drops_only_trailing_zeros() {
+        let q = query_report(CMD_READ_PROFILE, 0xB6);
+        assert_eq!(fit_report(&q, 6).unwrap(), &q[..6]);
+        assert_eq!(fit_report(&signature_report(), 6).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn refuses_to_cut_data() {
+        assert!(fit_report(&[5, 1, 2, 3, 4, 5, 9], 6).is_err());
+    }
+
+    #[test]
+    fn keeps_a_report_that_already_fits() {
+        assert_eq!(fit_report(&[6, 1], 0x408).unwrap(), &[6, 1]);
+    }
 }
 
 #[cfg(test)]
 mod descriptor_tests {
     use super::*;
 
-    /// Descritor mínimo: um Feature de `len - 1` bytes com o report ID dado.
-    fn descriptor(id: u8, payload: u16) -> Vec<u8> {
+    /// Um Feature de `payload` bytes com o report ID dado.
+    fn collection(id: u8, payload: u16) -> Vec<u8> {
         let mut d = vec![
             0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01, 0x85, id, 0x75, 0x08,
         ];
@@ -513,25 +533,22 @@ mod descriptor_tests {
     }
 
     #[test]
-    fn measures_the_feature_report_with_its_id_byte() {
-        assert_eq!(feature_report_len(&descriptor(6, 0x407)), 0x408);
-        assert_eq!(feature_report_len(&descriptor(5, 5)), 6);
-        assert_eq!(feature_report_len(&descriptor(8, 0x17D)), 0x17E);
+    fn measures_each_feature_report_with_its_id_byte() {
+        assert_eq!(feature_reports(&collection(6, 0x407)), [(6, 0x408)]);
+        assert_eq!(feature_reports(&collection(5, 5)), [(5, 6)]);
     }
 
     #[test]
-    fn maps_lengths_to_roles() {
-        assert_eq!(Role::from_feature_len(0x408), Some(Role::Data));
-        assert_eq!(Role::from_feature_len(6), Some(Role::Command));
-        assert_eq!(Role::from_feature_len(0x17E), Some(Role::Music));
-        assert_eq!(Role::from_feature_len(7), Some(Role::Command));
-        assert_eq!(Role::from_feature_len(9), Some(Role::Command));
-        assert_eq!(Role::from_feature_len(3), None);
+    fn a_joined_descriptor_lists_every_report() {
+        let mut d = collection(8, 0x17D);
+        d.extend(collection(5, 5));
+        d.extend(collection(6, 0x407));
+        assert_eq!(feature_reports(&d), [(5, 6), (6, 0x408), (8, 0x17E)]);
     }
 
     #[test]
-    fn a_descriptor_without_feature_has_length_zero() {
-        assert_eq!(feature_report_len(&[0x05, 0x01, 0x09, 0x06]), 0);
-        assert_eq!(feature_report_len(&[]), 0);
+    fn a_descriptor_without_feature_lists_nothing() {
+        assert!(feature_reports(&[0x05, 0x01, 0x09, 0x06]).is_empty());
+        assert!(feature_reports(&[]).is_empty());
     }
 }

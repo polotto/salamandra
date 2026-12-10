@@ -168,19 +168,21 @@ pub fn connected_devices(registry: &Registry) -> Result<Vec<&'static DeviceInfo>
     Ok(found)
 }
 
-/// Transporte do teclado K500-B94: o oficial usa uma interface para consultas (report 5)
-/// e outra para dados (report 6). Cada uma é escolhida pelo maior Feature Report que declara.
+/// Transporte do teclado K500-B94. Cada Feature Report vai para o dispositivo HID cujo
+/// descritor o declara: no Windows são handles separados, no macOS um só atende todos.
 pub struct K500Transport {
-    command: HidDevice,
-    data: HidDevice,
+    devices: Vec<(HidDevice, Vec<(u8, usize)>)>,
 }
 
 impl K500Transport {
     pub fn open() -> Result<Self, Error> {
-        use salamandra_driver_k500::{feature_report_len, Role, PRODUCT_ID, USAGE_PAGE, VENDOR_ID};
+        use salamandra_driver_k500::{
+            feature_reports, PRODUCT_ID, REPORT_COMMAND, REPORT_DATA, USAGE_PAGE, VENDOR_ID,
+        };
         let api = HidApi::new().map_err(io)?;
-        let (mut command, mut data) = (None, None);
+        let mut devices: Vec<(HidDevice, Vec<(u8, usize)>)> = Vec::new();
         let mut last_error: Option<String> = None;
+        let mut seen = false;
         for info in api.device_list() {
             if info.vendor_id() != VENDOR_ID
                 || info.product_id() != PRODUCT_ID
@@ -188,6 +190,7 @@ impl K500Transport {
             {
                 continue;
             }
+            seen = true;
             let device = match info.open_device(&api) {
                 Ok(d) => d,
                 Err(e) => {
@@ -203,35 +206,41 @@ impl K500Transport {
                     continue;
                 }
             };
-            match Role::from_feature_len(feature_report_len(&descriptor[..n])) {
-                Some(Role::Command) if command.is_none() => command = Some(device),
-                Some(Role::Data) if data.is_none() => data = Some(device),
-                _ => {}
+            devices.push((device, feature_reports(&descriptor[..n])));
+        }
+        let has = |id: u8| {
+            devices
+                .iter()
+                .any(|(_, reports)| reports.iter().any(|(r, _)| *r == id))
+        };
+        if has(REPORT_COMMAND) && has(REPORT_DATA) {
+            return Ok(Self { devices });
+        }
+        if !seen && last_error.is_none() {
+            return Err(Error::NotFound);
+        }
+        Err(Error::Io(format!(
+            "o teclado foi achado, mas não os reports de configuração (5 e 6){}{}",
+            last_error.map_or(String::new(), |e| format!(" ({e})")),
+            if cfg!(target_os = "linux") {
+                ". No Linux, instale a regra udev do projeto."
+            } else {
+                ""
             }
-        }
-        match (command, data) {
-            (Some(command), Some(data)) => Ok(Self { command, data }),
-            (None, None) if last_error.is_none() => Err(Error::NotFound),
-            _ => Err(Error::Io(format!(
-                "o teclado foi achado, mas não as duas interfaces de configuração{}{}",
-                last_error.map_or(String::new(), |e| format!(" ({e})")),
-                if cfg!(target_os = "linux") {
-                    ". No Linux, instale a regra udev do projeto."
-                } else {
-                    ""
-                }
-            ))),
-        }
+        )))
     }
 
-    fn device(&self, report_id: u8) -> Result<&HidDevice, Error> {
-        match report_id {
-            salamandra_driver_k500::REPORT_COMMAND => Ok(&self.command),
-            salamandra_driver_k500::REPORT_DATA => Ok(&self.data),
-            other => Err(Error::Invalid(format!(
-                "report {other} não existe no teclado"
-            ))),
-        }
+    /// Dispositivo que declara o report, com o tamanho declarado (contando o ID).
+    fn device(&self, report_id: u8) -> Result<(&HidDevice, usize), Error> {
+        self.devices
+            .iter()
+            .find_map(|(d, reports)| {
+                reports
+                    .iter()
+                    .find(|(r, _)| *r == report_id)
+                    .map(|(_, len)| (d, *len))
+            })
+            .ok_or_else(|| Error::Invalid(format!("report {report_id} não existe no teclado")))
     }
 }
 
@@ -240,19 +249,122 @@ impl Transport for K500Transport {
         let id = *report
             .first()
             .ok_or_else(|| Error::Invalid("report vazio".into()))?;
-        self.device(id)?.send_feature_report(report).map_err(io)
+        let (device, declared) = self.device(id)?;
+        device
+            .send_feature_report(salamandra_driver_k500::fit_report(report, declared)?)
+            .map_err(io)
     }
 
     fn get_feature(&mut self, report_id: u8, size: usize) -> Result<Vec<u8>, Error> {
-        let mut buf = vec![0u8; size];
+        // O macOS só aceita o tamanho que o descritor declara; pedir mais dá erro.
+        let (device, declared) = self.device(report_id)?;
+        let mut buf = vec![0u8; size.min(declared)];
         buf[0] = report_id;
-        let n = self
-            .device(report_id)?
-            .get_feature_report(&mut buf)
-            .map_err(io)?;
+        let n = device.get_feature_report(&mut buf).map_err(io)?;
         buf.truncate(n);
         Ok(buf)
     }
+}
+
+/// Diagnóstico: cada interface HID do teclado (qualquer usage page), com o maior
+/// Feature Report do descritor e o descritor em hexadecimal. Só lê.
+pub fn k500_interfaces() -> Result<Vec<String>, Error> {
+    use salamandra_driver_k500::{feature_reports, PRODUCT_ID, VENDOR_ID};
+    let api = HidApi::new().map_err(io)?;
+    let mut lines = Vec::new();
+    for info in api.device_list() {
+        if info.vendor_id() != VENDOR_ID || info.product_id() != PRODUCT_ID {
+            continue;
+        }
+        let head = format!(
+            "interface {} página {:04x} uso {:04x}",
+            info.interface_number(),
+            info.usage_page(),
+            info.usage()
+        );
+        let detail = match info.open_device(&api) {
+            Err(e) => format!("não abriu: {e}"),
+            Ok(device) => {
+                let mut d = [0u8; 4096];
+                match device.get_report_descriptor(&mut d) {
+                    Err(e) => format!("sem descritor: {e}"),
+                    Ok(n) => format!(
+                        "features (id, bytes) {:?}; descritor ({n} bytes): {}",
+                        feature_reports(&d[..n]),
+                        d[..n]
+                            .iter()
+                            .map(|b| format!("{b:02x}"))
+                            .collect::<Vec<_>>()
+                            .join("")
+                    ),
+                }
+            }
+        };
+        lines.push(format!("{head}: {detail}"));
+    }
+    Ok(lines)
+}
+
+/// Diagnóstico: em cada dispositivo HID do teclado, tenta ler cada Feature Report
+/// declarado (antes e depois da consulta de assinatura, a mesma do oficial) e conta o
+/// que veio ou o erro. Não grava nada além dessa consulta.
+pub fn k500_probe() -> Result<Vec<String>, Error> {
+    use salamandra_driver_k500::{
+        feature_reports, signature_report, PRODUCT_ID, USAGE_PAGE, VENDOR_ID,
+    };
+    let api = HidApi::new().map_err(io)?;
+    let mut lines = Vec::new();
+    let get = |device: &HidDevice, id: u8, len: usize| -> String {
+        let mut buf = vec![0u8; len];
+        buf[0] = id;
+        match device.get_feature_report(&mut buf) {
+            Ok(n) => format!(
+                "ok {n} bytes: {}",
+                buf[..n.min(16)]
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ),
+            Err(e) => format!("erro {e}"),
+        }
+    };
+    for info in api.device_list() {
+        if info.vendor_id() != VENDOR_ID || info.product_id() != PRODUCT_ID {
+            continue;
+        }
+        let head = format!("página {:04x} uso {:04x}", info.usage_page(), info.usage());
+        let device = match info.open_device(&api) {
+            Ok(d) => d,
+            Err(e) => {
+                lines.push(format!("{head}: não abriu: {e}"));
+                continue;
+            }
+        };
+        let mut d = [0u8; 4096];
+        let reports = device
+            .get_report_descriptor(&mut d)
+            .map(|n| feature_reports(&d[..n]))
+            .unwrap_or_default();
+        for (id, len) in reports {
+            lines.push(format!(
+                "{head} report {id} antes: {}",
+                get(&device, id, len)
+            ));
+        }
+        if info.usage_page() == USAGE_PAGE {
+            let sent = device.send_feature_report(&signature_report()[..6]);
+            lines.push(format!("{head} envia 05 81: {sent:?}"));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            for (id, len) in [(5u8, 6usize), (5, 7), (5, 9), (6, 0x408)] {
+                lines.push(format!(
+                    "{head} report {id} depois ({len}): {}",
+                    get(&device, id, len)
+                ));
+            }
+        }
+    }
+    Ok(lines)
 }
 
 /// Modelos que o Salamandra conhece, para listar na interface.
