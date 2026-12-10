@@ -151,3 +151,14 @@ precisam do teste com o `k500 info`.
   A releitura bateu e o dono confirmou que a luz foi para o padrão seguinte. Byte 13 = padrão de luz (confirmado).
 - Proteções do comando: só K500, exige a marca `5A A5` nos bytes 6 e 7, índice dentro do bloco, confere a releitura.
   `k500 restore <pasta>` regrava um `k500 dump`.
+
+### Mapa do perfil de luz (confirmado por gravação, macOS, 10/12/2026)
+- Byte 13: número do padrão de luz (1 em diante). Gravar o byte troca o padrão.
+- A partir do byte 30: um par de bytes por padrão (`n` = padrão, de 1 em diante): bytes `30 + 2(n-1)` e `31 + 2(n-1)`.
+  Padrão 10 = bytes 48 e 49, padrão 11 = bytes 50 e 51, padrão 14 = bytes 56 e 57.
+- Segundo byte do par: nibble alto = **brilho** (0 a 4), nibble baixo = **velocidade** (0 lento a 4 rápido).
+  Teste no byte 57 (padrão 14): `0x04` luz lenta, `0x40` brilho zero, `0x44` rápido e brilho máximo (dono observando).
+  Valores fora de 0 a 4 não foram confirmados; não usar.
+- Primeiro byte do par (`07`, `03`, `00`, `01`): papel ainda desconhecido (código do efeito ou flags).
+- Cuidado: ao trocar brilho ou padrão no teclado, a leitura do perfil volta zerada por cerca de 0,4 s
+  (bytes 55 a 132). O `set-byte` agora exige a marca `5A A5` nos bytes 6 e 129, e duas leituras iguais.
