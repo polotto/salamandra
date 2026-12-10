@@ -154,13 +154,29 @@ fn listen(
 fn executor_thread(on_error: impl Fn(&Error) + Send + 'static) -> Sender<Vec<Op>> {
     let (sender, receiver) = channel::<Vec<Op>>();
     std::thread::spawn(move || {
-        let mut executor = match Executor::new() {
-            Ok(e) => e,
-            Err(e) => return on_error(&e),
-        };
+        // Uma falha (ou pânico) numa ação não pode matar a fila: senão todo
+        // atalho seguinte some em silêncio até reiniciar o app.
+        let mut executor: Option<Executor> = None;
         for ops in receiver {
-            if let Err(e) = executor.ops(&ops) {
-                on_error(&e);
+            if executor.is_none() {
+                match Executor::new() {
+                    Ok(e) => executor = Some(e),
+                    Err(e) => {
+                        on_error(&e);
+                        continue;
+                    }
+                }
+            }
+            let Some(running) = executor.as_mut() else {
+                continue;
+            };
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| running.ops(&ops))) {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => on_error(&e),
+                Err(_) => {
+                    on_error(&Error::Io("falha inesperada ao executar o atalho".into()));
+                    executor = None;
+                }
             }
         }
     });

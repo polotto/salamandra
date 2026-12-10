@@ -128,3 +128,11 @@ precisam do teste com o `k500 info`.
 - Página `0xB6`: 136 bytes, com a marca `5A A5` e valores como `03 03`, `55 55`, `07 44`.
 - Página `0xD4`: 1024 bytes, 255 deles não nulos.
 - Falta decodificar os campos (próximo passo: guardar os bytes brutos em arquivo para estudo).
+
+### Primeira comparação antes e depois (`k500 dump`, macOS, 10/12/2026)
+- Mudança feita no teclado: padrão de luz trocado com Fn + Alt (M), um passo.
+- Página `0xB6` (perfil): só o byte de índice 13 (0 a partir do primeiro) mudou, de `0x08` para `0x09`.
+  Hipótese: é o número do padrão de luz. Falta confirmar com mais passos.
+- Página `0xD4` (matriz de teclas): idêntica. Trocar o padrão de luz não a altera.
+- Próximo teste: trocar o padrão mais duas vezes, um dump por passo, e ver se o byte 13 sobe de 1 em 1
+  (e o que acontece na volta ao início). Depois, o mesmo com brilho e velocidade.
