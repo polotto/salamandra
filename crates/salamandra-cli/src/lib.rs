@@ -18,6 +18,7 @@ uso: salamandra <comando>
   devices                              lista os dispositivos conectados e o que cada um faz
   k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
   k500 probe                           diagnóstico: testa a leitura de cada report do teclado
+  k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
@@ -387,7 +388,10 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                 })
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
-            _ => Err(invalid("uso: salamandra k500 <info|interfaces|probe>")),
+            ["dump", dir] => k500_dump(salamandra_hid::K500Transport::open()?, dir),
+            _ => Err(invalid(
+                "uso: salamandra k500 <info|interfaces|probe|dump <pasta>>",
+            )),
         };
     }
     if cmd == "devices" {
@@ -425,6 +429,34 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
         keys.len(),
         keys.iter().filter(|b| **b != 0).count()
     );
+    Ok(out)
+}
+
+/// Só leitura: grava as páginas brutas em `<pasta>/profile-b6.bin` e `keys-d4.bin`,
+/// para comparar antes e depois de mudar algo no teclado.
+pub fn k500_dump<T: Transport>(transport: T, dir: &str) -> Result<String, Error> {
+    use salamandra_driver_k500::{page, Keyboard};
+    let mut kb = Keyboard::new(transport);
+    let profile = kb.read_profile(page::PROFILE)?;
+    let keys = kb.read_keys(page::KEYS)?;
+    std::fs::create_dir_all(dir).map_err(|e| Error::Io(e.to_string()))?;
+    let mut out = String::new();
+    let files = [("profile-b6.bin", &profile), ("keys-d4.bin", &keys)];
+    // Nunca apaga um dump anterior: o uso é comparar antes e depois.
+    for (name, _) in files {
+        let path = std::path::Path::new(dir).join(name);
+        if path.exists() {
+            return Err(invalid(format!(
+                "{} já existe; use outra pasta",
+                path.display()
+            )));
+        }
+    }
+    for (name, bytes) in files {
+        let path = std::path::Path::new(dir).join(name);
+        std::fs::write(&path, bytes).map_err(|e| Error::Io(e.to_string()))?;
+        say!(out, "{}: {} bytes", path.display(), bytes.len());
+    }
     Ok(out)
 }
 
@@ -916,6 +948,29 @@ mod k500_tests {
             text.contains("matriz de teclas (0xd4): 1024 bytes"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn dump_writes_both_pages() {
+        let dir = std::env::temp_dir().join(format!("salamandra-dump-{}", std::process::id()));
+        let fake = Fake {
+            last: vec![],
+            signature: [2, 0, 0, 0, 0, 28],
+        };
+        let text = k500_dump(fake, dir.to_str().unwrap()).unwrap();
+        assert!(text.contains("keys-d4.bin: 1024 bytes"), "{text}");
+        assert_eq!(
+            std::fs::read(dir.join("profile-b6.bin")).unwrap().len(),
+            136
+        );
+        assert_eq!(std::fs::read(dir.join("keys-d4.bin")).unwrap().len(), 1024);
+        let again = Fake {
+            last: vec![],
+            signature: [2, 0, 0, 0, 0, 28],
+        };
+        let refused = k500_dump(again, dir.to_str().unwrap());
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(refused.is_err(), "não pode sobrescrever o dump anterior");
     }
 
     #[test]
