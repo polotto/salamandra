@@ -441,7 +441,18 @@ pub fn k500_dump<T: Transport>(transport: T, dir: &str) -> Result<String, Error>
     let keys = kb.read_keys(page::KEYS)?;
     std::fs::create_dir_all(dir).map_err(|e| Error::Io(e.to_string()))?;
     let mut out = String::new();
-    for (name, bytes) in [("profile-b6.bin", &profile), ("keys-d4.bin", &keys)] {
+    let files = [("profile-b6.bin", &profile), ("keys-d4.bin", &keys)];
+    // Nunca apaga um dump anterior: o uso é comparar antes e depois.
+    for (name, _) in files {
+        let path = std::path::Path::new(dir).join(name);
+        if path.exists() {
+            return Err(invalid(format!(
+                "{} já existe; use outra pasta",
+                path.display()
+            )));
+        }
+    }
+    for (name, bytes) in files {
         let path = std::path::Path::new(dir).join(name);
         std::fs::write(&path, bytes).map_err(|e| Error::Io(e.to_string()))?;
         say!(out, "{}: {} bytes", path.display(), bytes.len());
