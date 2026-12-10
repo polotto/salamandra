@@ -252,6 +252,7 @@ const en: Record<string, string> = {
   "Descartar ações": "Discard actions",
   "Teclado": "Keyboard",
   "Luz do teclado": "Keyboard lighting",
+  "Este padrão não tem cor.": "This pattern has no color.",
   "Teclado K500 não encontrado": "K500 keyboard not found",
   "Conecte o teclado Machenike K500-B94 por USB.": "Connect the Machenike K500-B94 keyboard over USB.",
   "Padrão de luz": "Lighting pattern",

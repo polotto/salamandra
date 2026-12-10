@@ -98,6 +98,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 arg(args, "pattern")?,
                 arg(args, "speed")?,
                 arg(args, "brightness")?,
+                arg(args, "color")?,
             )?),
             "autostart_enabled" => out(crate::autostart::is_enabled()),
             "set_autostart" => {

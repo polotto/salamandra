@@ -22,6 +22,18 @@ pub const BRIGHTNESS_RANGE: std::ops::RangeInclusive<u8> = 0..=4;
 /// Cores da paleta do oficial (7) e o valor de cor aleatória.
 pub const COLOR_RANDOM: u8 = 7;
 
+/// Paleta do teclado (conferida a olho no K500-B94, 10/12/2026), do índice 0 ao 7.
+pub const COLORS: [(&str, &str); 8] = [
+    ("Red", "Vermelho"),
+    ("Yellow", "Amarelo"),
+    ("Green", "Verde"),
+    ("Blue", "Azul"),
+    ("Purple", "Roxo"),
+    ("Magenta", "Magenta"),
+    ("Bluish white", "Branco azulado"),
+    ("Random", "Aleatória"),
+];
+
 /// O que cada padrão aceita ajustar (`LedOpt<n>` do `Cfg.ini`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capabilities {
@@ -209,6 +221,29 @@ pub fn with_speed_brightness(
     Ok(out)
 }
 
+/// Cópia do bloco com a cor do padrão trocada: 0 a 6 (paleta) ou [`COLOR_RANDOM`].
+/// Só vale em padrão que tem cor, e a cor aleatória só onde o padrão a aceita.
+/// A direção (nibble alto) fica como está.
+pub fn with_color(block: &[u8], pattern: u8, color: u8) -> Result<Vec<u8>, Error> {
+    check_block(block)?;
+    let at = pair_at(pattern)?;
+    let can = capabilities(pattern).ok_or_else(|| Error::Invalid("padrão inválido".into()))?;
+    if !can.color {
+        return Err(Error::Invalid(format!("o padrão {pattern} não tem cor")));
+    }
+    if color > COLOR_RANDOM {
+        return Err(Error::Invalid(format!("cor {color} fora de 0 a 7")));
+    }
+    if color == COLOR_RANDOM && !can.random_color {
+        return Err(Error::Invalid(format!(
+            "o padrão {pattern} não aceita cor aleatória"
+        )));
+    }
+    let mut out = block.to_vec();
+    out[at] = (out[at] & 0xF0) | color;
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,5 +325,17 @@ mod tests {
         assert_eq!(*ends.first().unwrap(), 31);
         assert_eq!(*ends.last().unwrap(), 69);
         assert!(pair_at(0).is_err() && pair_at(21).is_err());
+    }
+
+    #[test]
+    fn color_changes_only_the_low_nibble_and_respects_the_pattern() {
+        let mut b = real();
+        b[56] = 0x13; // cor 3, direção 1 (não existe no oficial, mas não pode sumir)
+        let out = with_color(&b, 14, 5).unwrap();
+        assert_eq!(out[56], 0x15);
+        assert_eq!(out[57], b[57]);
+        assert!(with_color(&b, 14, 8).is_err());
+        assert!(with_color(&b, 3, 1).is_err(), "padrão 3 não tem cor");
+        assert!(with_color(&b, 21, 1).is_err(), "padrão 21 não tem par");
     }
 }

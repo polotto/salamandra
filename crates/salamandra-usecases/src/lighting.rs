@@ -10,6 +10,16 @@ use salamandra_driver_redragon::Error;
 pub struct PatternSettings {
     pub speed: u8,
     pub brightness: u8,
+    pub color: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ColorInfo {
+    pub id: u8,
+    pub name_en: &'static str,
+    pub name_pt: &'static str,
+    /// Cor aleatória: só vale nos padrões com `has_random_color`.
+    pub random: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -19,6 +29,8 @@ pub struct PatternInfo {
     pub name_pt: &'static str,
     pub has_speed: bool,
     pub has_brightness: bool,
+    pub has_color: bool,
+    pub has_random_color: bool,
     /// `None` nos padrões sem ajustes no perfil (jogo e desligado).
     pub settings: Option<PatternSettings>,
 }
@@ -27,6 +39,7 @@ pub struct PatternInfo {
 pub struct LightState {
     pub active: u8,
     pub patterns: Vec<PatternInfo>,
+    pub colors: Vec<ColorInfo>,
     pub speed_min: u8,
     pub speed_max: u8,
     pub brightness_min: u8,
@@ -52,11 +65,15 @@ impl Lighting {
         pattern: u8,
         speed: Option<u8>,
         brightness: Option<u8>,
+        color: Option<u8>,
     ) -> Result<LightState, Error> {
         self.gateway.update_profile(&|block| {
             let mut out = led::with_pattern(block, pattern)?;
             if speed.is_some() || brightness.is_some() {
                 out = led::with_speed_brightness(&out, pattern, speed, brightness)?;
+            }
+            if let Some(c) = color {
+                out = led::with_color(&out, pattern, c)?;
             }
             Ok(out)
         })?;
@@ -72,6 +89,7 @@ fn describe(block: &[u8]) -> Result<LightState, Error> {
             let settings = led::settings(block, id).ok().map(|s| PatternSettings {
                 speed: s.speed,
                 brightness: s.brightness,
+                color: s.color,
             });
             Some(PatternInfo {
                 id,
@@ -79,6 +97,8 @@ fn describe(block: &[u8]) -> Result<LightState, Error> {
                 name_pt,
                 has_speed: caps.speed,
                 has_brightness: caps.brightness,
+                has_color: caps.color,
+                has_random_color: caps.random_color,
                 settings,
             })
         })
@@ -86,6 +106,16 @@ fn describe(block: &[u8]) -> Result<LightState, Error> {
     Ok(LightState {
         active: led::pattern(block)?,
         patterns,
+        colors: led::COLORS
+            .iter()
+            .enumerate()
+            .map(|(i, (name_en, name_pt))| ColorInfo {
+                id: i as u8,
+                name_en,
+                name_pt,
+                random: i as u8 == led::COLOR_RANDOM,
+            })
+            .collect(),
         speed_min: *led::SPEED_RANGE.start(),
         speed_max: *led::SPEED_RANGE.end(),
         brightness_min: *led::BRIGHTNESS_RANGE.start(),
@@ -141,7 +171,8 @@ mod tests {
             p14.settings,
             Some(PatternSettings {
                 speed: 4,
-                brightness: 4
+                brightness: 4,
+                color: 0
             })
         );
         assert!(state.patterns[20].settings.is_none());
@@ -151,13 +182,14 @@ mod tests {
     #[test]
     fn apply_changes_the_pattern_and_its_settings_only() {
         let (lighting, fake) = lighting();
-        let state = lighting.apply(12, Some(2), Some(1)).unwrap();
+        let state = lighting.apply(12, Some(2), Some(1), Some(5)).unwrap();
         assert_eq!(state.active, 12);
         assert_eq!(
             state.patterns[11].settings,
             Some(PatternSettings {
                 speed: 2,
-                brightness: 1
+                brightness: 1,
+                color: 5
             })
         );
         // O padrão 14 não mudou.
@@ -168,8 +200,8 @@ mod tests {
     fn apply_rejects_bad_values_and_changes_nothing() {
         let (lighting, fake) = lighting();
         let before = fake.0.lock().unwrap().clone();
-        assert!(lighting.apply(14, Some(9), None).is_err());
-        assert!(lighting.apply(40, None, None).is_err());
+        assert!(lighting.apply(14, Some(9), None, None).is_err());
+        assert!(lighting.apply(40, None, None, None).is_err());
         assert_eq!(*fake.0.lock().unwrap(), before);
     }
 }

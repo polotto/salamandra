@@ -189,12 +189,22 @@ export interface LightPattern {
   name_pt: string;
   has_speed: boolean;
   has_brightness: boolean;
-  settings: { speed: number; brightness: number } | null;
+  has_color: boolean;
+  has_random_color: boolean;
+  settings: { speed: number; brightness: number; color: number } | null;
+}
+
+export interface LightColor {
+  id: number;
+  name_en: string;
+  name_pt: string;
+  random: boolean;
 }
 
 export interface LightState {
   active: number;
   patterns: LightPattern[];
+  colors: LightColor[];
   speed_min: number;
   speed_max: number;
   brightness_min: number;
