@@ -169,7 +169,7 @@ mod tests {
         let backend = Backend::new(
             HidGateway,
             DiskFiles::new(),
-            Box::new(crate::infra::HidKeyboard),
+            Box::new(crate::infra::HidKeyboard::default()),
         );
         assert!(backend.handle("formatar", &Value::Null).is_err());
     }
