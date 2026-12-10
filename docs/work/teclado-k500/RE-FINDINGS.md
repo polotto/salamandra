@@ -173,3 +173,21 @@ precisam do teste com o `k500 info`.
   0 vermelho, 1 amarelo, 2 verde, 3 azul, 4 roxo, 5 magenta, 6 branco azulado, 7 aleatória (passa por todas as cores).
   Direção: nenhum dos 22 modos do `Cfg.ini` a usa, então o app não a expõe e a gravação a preserva.
 - Em aberto: onde o oficial grava o código de hardware do efeito (`LedOpt` coluna 2); o byte 13 guarda o índice, não o código.
+
+### Luz por tecla e modo jogo: formato de gravação (`FUN_0040d3d0`, `FUN_00445830`, `FUN_00445b20`, 10/12/2026)
+Só análise do oficial; nada foi gravado no teclado.
+- O oficial **não lê** essas páginas de volta: só conhecemos os comandos de leitura `0x83` (perfil) e `0x84` (teclas).
+  O estado de cor por tecla fica no programa. Para ler do teclado seria preciso testar um comando novo (palpite
+  `0x88`/`0x89`, não confirmado), então não está feito.
+- Modo jogo, `FUN_00445830(page)`: report `06` com `09 page 00 40 00 00 00` e 0x400 bytes de dados (resto zerado).
+  Chamado duas vezes, com `GameAddr` (`0xBC`) e `GameAddr+4`, com `Sleep(0x32)` entre elas.
+- Os dados são um buffer de `0x762` bytes (`0x7E` por plano). Cada grupo de cor ocupa `0x17A` bytes: 3 planos de `0x7E` bytes.
+  Dentro de um plano, o byte é o canal (R, G ou B, nesta ordem pelo deslocamento `DAT_005e16ab/ac/ad`) da tecla,
+  indexado pelo número do LED da tecla (menor que `0x84`). A cor guardada no programa é `0xBBGGRR`:
+  byte 0 = R, byte 1 = G, byte 2 = B.
+- O buffer vai de `0x762` bytes: os primeiros `0x400` na página `0xBC` e o resto na `0xC0`.
+- Tabela RGB, `FUN_00445b20`: report `06` com `08 <DAT_005e0274> 00 40 00 00 00`, 0x15 bytes zerados e depois até `0x3EB`
+  bytes de dados (o byte da página vem do estado do programa, valor padrão `0xB8`).
+- Falta para gravar: tabela tecla -> número do LED (vem do `Cfg.ini`/layout), o sentido de cada um dos 5 grupos de cor
+  e o conteúdo da tabela `0xB8`. Sem leitura, só o efeito visível no teclado confirma cada passo.
+
