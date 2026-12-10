@@ -79,6 +79,40 @@ pub struct PatternSettings {
     pub brightness: u8,
 }
 
+/// Nomes dos 22 padrões (inglês, português do Brasil). São nomes nossos, por
+/// sinônimos, conferidos olhando o efeito no teclado; não copiam o texto do oficial.
+const NAMES: [(&str, &str); PATTERNS as usize] = [
+    ("Steady", "Fixo"),
+    ("Pulse", "Pulsante"),
+    ("Spectrum", "Espectro"),
+    ("Dash", "Disparo"),
+    ("Droplets", "Gotas"),
+    ("Color wheel", "Roda de cores"),
+    ("Glimmer ripples", "Ondas cintilantes"),
+    ("Starlight", "Luz de estrelas"),
+    ("Vanishing shade", "Sombra que some"),
+    ("Classic serpent", "Serpente clássica"),
+    ("Neon flow", "Fluxo neon"),
+    ("Keypress glow", "Brilho ao tocar"),
+    ("Sine wave", "Onda senoidal"),
+    ("Sweep", "Varredura"),
+    ("Pinwheel", "Cata-vento"),
+    ("Rainbow cascade", "Cascata colorida"),
+    ("Bloom", "Floração"),
+    ("Cyclone", "Ciclone"),
+    ("Clash", "Choque"),
+    ("Flawless", "Impecável"),
+    ("Gaming", "Modo de jogo"),
+    ("Off", "Desligado"),
+];
+
+/// Nome do padrão em inglês e em português do Brasil.
+pub fn name(pattern: u8) -> Option<(&'static str, &'static str)> {
+    (1..=PATTERNS)
+        .contains(&pattern)
+        .then(|| NAMES[usize::from(pattern) - 1])
+}
+
 pub fn capabilities(pattern: u8) -> Option<Capabilities> {
     (1..=PATTERNS)
         .contains(&pattern)
@@ -188,6 +222,18 @@ mod tests {
         b[48] = 0x00;
         b[49] = 0x44;
         b
+    }
+
+    #[test]
+    fn every_pattern_has_a_distinct_name_in_both_languages() {
+        let all: Vec<_> = (1..=PATTERNS).map(|p| name(p).unwrap()).collect();
+        for (i, a) in all.iter().enumerate() {
+            assert!(!a.0.is_empty() && !a.1.is_empty());
+            assert!(all[i + 1..].iter().all(|b| a.0 != b.0 && a.1 != b.1));
+        }
+        assert_eq!(name(12), Some(("Keypress glow", "Brilho ao tocar")));
+        assert_eq!(name(0), None);
+        assert_eq!(name(23), None);
     }
 
     #[test]

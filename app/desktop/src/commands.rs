@@ -7,7 +7,7 @@ use salamandra_driver_redragon::events::Os;
 use salamandra_driver_redragon::keyboard::{Keyboard, KeyboardConfig};
 use salamandra_driver_redragon::Error;
 use salamandra_usecases::ports::{Files, MouseGateway};
-use salamandra_usecases::{Configurator, Settings};
+use salamandra_usecases::{Configurator, Lighting, Settings};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -20,10 +20,15 @@ pub struct Backend<G: MouseGateway, F: Files + Clone> {
     pub actions: Arc<RwLock<CustomActions>>,
     /// Regras do teclado em vigor, lidas pela escuta do teclado.
     pub keyboard: Arc<Mutex<Keyboard>>,
+    light: Lighting,
 }
 
 impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
-    pub fn new(gateway: G, files: F) -> Self {
+    pub fn new(
+        gateway: G,
+        files: F,
+        light: Box<dyn salamandra_usecases::ports::KeyboardGateway + Send + Sync>,
+    ) -> Self {
         let settings = Settings::new(files.clone());
         let actions = settings.custom_actions().value;
         let keyboard = Keyboard::new(settings.keyboard().value, Os::current());
@@ -33,6 +38,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
             settings,
             actions: Arc::new(RwLock::new(actions)),
             keyboard: Arc::new(Mutex::new(keyboard)),
+            light: Lighting::new(light),
         }
     }
 
@@ -87,6 +93,12 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 self.keyboard.lock().map_err(poisoned)?.replace(config);
                 Ok(Value::Null)
             }
+            "keyboard_light" => out(self.light.state()?),
+            "set_keyboard_light" => out(self.light.apply(
+                arg(args, "pattern")?,
+                arg(args, "speed")?,
+                arg(args, "brightness")?,
+            )?),
             "autostart_enabled" => out(crate::autostart::is_enabled()),
             "set_autostart" => {
                 crate::autostart::set_enabled(arg(args, "enabled")?)?;
@@ -154,7 +166,11 @@ mod tests {
 
     #[test]
     fn an_unknown_command_is_refused() {
-        let backend = Backend::new(HidGateway, DiskFiles::new());
+        let backend = Backend::new(
+            HidGateway,
+            DiskFiles::new(),
+            Box::new(crate::infra::HidKeyboard::default()),
+        );
         assert!(backend.handle("formatar", &Value::Null).is_err());
     }
 }

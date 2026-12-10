@@ -8,5 +8,6 @@ repository.workspace = true
 
 [dependencies]
 salamandra-driver-redragon = { path = "../salamandra-driver-redragon", features = ["serde"] }
+salamandra-driver-k500 = { path = "../salamandra-driver-k500" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

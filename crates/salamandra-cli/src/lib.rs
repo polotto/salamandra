@@ -519,7 +519,8 @@ pub fn k500_led<T: Transport>(transport: T, args: &[&str]) -> Result<String, Err
             led::pattern(&before)?
         );
     }
-    say!(out, "padrão ativo: {active}");
+    let label = led::name(active).map_or(String::new(), |(_, pt)| format!(" ({pt})"));
+    say!(out, "padrão ativo: {active}{label}");
     match (led::settings(&now, active), led::capabilities(active)) {
         (Ok(s), Some(c)) => {
             say!(

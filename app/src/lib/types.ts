@@ -182,3 +182,21 @@ export interface KeyboardConfig {
   hyper: { enabled: boolean; source: HyperSource; modifiers: Modifier[] };
   bindings: KeyBinding[];
 }
+
+export interface LightPattern {
+  id: number;
+  name_en: string;
+  name_pt: string;
+  has_speed: boolean;
+  has_brightness: boolean;
+  settings: { speed: number; brightness: number } | null;
+}
+
+export interface LightState {
+  active: number;
+  patterns: LightPattern[];
+  speed_min: number;
+  speed_max: number;
+  brightness_min: number;
+  brightness_max: number;
+}

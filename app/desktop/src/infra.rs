@@ -24,6 +24,32 @@ impl MouseGateway for HidGateway {
     }
 }
 
+/// Teclado K500-B94 pelo HID: abre a cada pedido, assim ligar ou tirar o teclado não quebra nada.
+#[derive(Default)]
+pub struct HidKeyboard {
+    /// Um pedido por vez: dois abrindo o HID ao mesmo tempo se atrapalham.
+    busy: std::sync::Mutex<()>,
+}
+
+impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
+    fn read_profile(&self) -> Result<Vec<u8>, Error> {
+        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut keyboard =
+            salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+        keyboard.read_profile(salamandra_driver_k500::page::PROFILE)
+    }
+
+    fn update_profile(
+        &self,
+        change: salamandra_usecases::ports::ProfileChange,
+    ) -> Result<(), Error> {
+        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut keyboard =
+            salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+        keyboard.update_profile(change).map(|_| ())
+    }
+}
+
 #[derive(Clone)]
 pub struct DiskFiles {
     config_dir: PathBuf,

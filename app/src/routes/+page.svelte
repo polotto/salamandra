@@ -8,6 +8,7 @@
   import MacrosView from "$lib/MacrosView.svelte";
   import ActionsView from "$lib/ActionsView.svelte";
   import KeyboardView from "$lib/KeyboardView.svelte";
+  import KeyboardLightView from "$lib/KeyboardLightView.svelte";
   import PermissionsCard from "$lib/PermissionsCard.svelte";
   import { installNativeFeel } from "$lib/nativeFeel";
   import "../app.css";
@@ -98,6 +99,9 @@
     <button class="item" class:selected={app.page.kind === "keyboard"} onclick={() => (app.page = { kind: "keyboard" })}>
       {t("Teclado")}
     </button>
+    <button class="item" class:selected={app.page.kind === "light"} onclick={() => (app.page = { kind: "light" })}>
+      {t("Luz do teclado")}
+    </button>
     <button class="item" class:selected={app.page.kind === "about"} onclick={() => (app.page = { kind: "about" })}>
       {t("Sobre")}
     </button>
@@ -155,6 +159,9 @@
     {:else if app.page.kind === "keyboard"}
       <header class="page-header"><h1>{t("Teclado")}</h1></header>
       <KeyboardView serviceError={app.serviceError} />
+    {:else if app.page.kind === "light"}
+      <header class="page-header"><h1>{t("Luz do teclado")}</h1></header>
+      <KeyboardLightView />
     {:else}
       <header class="page-header"><h1>{t("Sobre")}</h1></header>
       <div class="about">

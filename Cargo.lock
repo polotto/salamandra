@@ -1952,6 +1952,7 @@ dependencies = [
  "libc",
  "png",
  "rfd",
+ "salamandra-driver-k500",
  "salamandra-driver-redragon",
  "salamandra-hid",
  "salamandra-service",
@@ -2041,6 +2042,7 @@ dependencies = [
 name = "salamandra-usecases"
 version = "0.4.1"
 dependencies = [
+ "salamandra-driver-k500",
  "salamandra-driver-redragon",
  "serde",
  "serde_json",
