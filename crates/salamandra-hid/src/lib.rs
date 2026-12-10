@@ -302,6 +302,68 @@ pub fn k500_interfaces() -> Result<Vec<String>, Error> {
     Ok(lines)
 }
 
+/// Diagnóstico: em cada dispositivo HID do teclado, tenta ler cada Feature Report
+/// declarado (antes e depois da consulta de assinatura, a mesma do oficial) e conta o
+/// que veio ou o erro. Não grava nada além dessa consulta.
+pub fn k500_probe() -> Result<Vec<String>, Error> {
+    use salamandra_driver_k500::{
+        feature_reports, signature_report, PRODUCT_ID, USAGE_PAGE, VENDOR_ID,
+    };
+    let api = HidApi::new().map_err(io)?;
+    let mut lines = Vec::new();
+    let get = |device: &HidDevice, id: u8, len: usize| -> String {
+        let mut buf = vec![0u8; len];
+        buf[0] = id;
+        match device.get_feature_report(&mut buf) {
+            Ok(n) => format!(
+                "ok {n} bytes: {}",
+                buf[..n.min(16)]
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ),
+            Err(e) => format!("erro {e}"),
+        }
+    };
+    for info in api.device_list() {
+        if info.vendor_id() != VENDOR_ID || info.product_id() != PRODUCT_ID {
+            continue;
+        }
+        let head = format!("página {:04x} uso {:04x}", info.usage_page(), info.usage());
+        let device = match info.open_device(&api) {
+            Ok(d) => d,
+            Err(e) => {
+                lines.push(format!("{head}: não abriu: {e}"));
+                continue;
+            }
+        };
+        let mut d = [0u8; 4096];
+        let reports = device
+            .get_report_descriptor(&mut d)
+            .map(|n| feature_reports(&d[..n]))
+            .unwrap_or_default();
+        for (id, len) in reports {
+            lines.push(format!(
+                "{head} report {id} antes: {}",
+                get(&device, id, len)
+            ));
+        }
+        if info.usage_page() == USAGE_PAGE {
+            let sent = device.send_feature_report(&signature_report());
+            lines.push(format!("{head} envia 05 81: {sent:?}"));
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            for (id, len) in [(5u8, 6usize), (5, 7), (5, 9), (6, 0x408)] {
+                lines.push(format!(
+                    "{head} report {id} depois ({len}): {}",
+                    get(&device, id, len)
+                ));
+            }
+        }
+    }
+    Ok(lines)
+}
+
 /// Modelos que o Salamandra conhece, para listar na interface.
 pub fn known_models() -> &'static [DeviceSpec] {
     MODELS
