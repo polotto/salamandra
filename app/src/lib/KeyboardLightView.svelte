@@ -1,26 +1,29 @@
+<script module lang="ts">
+  // Sobrevive à troca de aba (a tela é desmontada): estado lido e rascunho.
+  let kept: { light: LightState; pattern: number; speed: number; brightness: number } | null = null;
+</script>
+
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { keyboardLight, setKeyboardLight } from "./api";
   import { i18n, t } from "./i18n.svelte";
   import type { LightState } from "./types";
 
-  let light = $state<LightState | null>(null);
+  let light = $state<LightState | null>(kept?.light ?? null);
   let error = $state<string | null>(null);
   let message = $state<string | null>(null);
   let busy = $state(false);
   // Rascunho: nada vai para o teclado até apertar "Gravar".
-  let pattern = $state(1);
-  let speed = $state(1);
-  let brightness = $state(0);
+  let pattern = $state(kept?.pattern ?? 1);
+  let speed = $state(kept?.speed ?? 1);
+  let brightness = $state(kept?.brightness ?? 0);
 
   const current = $derived(light?.patterns.find((p) => p.id === pattern) ?? null);
   const dirty = $derived.by(() => {
     if (!light) return false;
-    const saved = light.patterns.find((p) => p.id === light!.active);
     return (
       pattern !== light.active ||
-      (current?.settings != null && (current.settings.speed !== speed || current.settings.brightness !== brightness)) ||
-      saved === undefined
+      (current?.settings != null && (current.settings.speed !== speed || current.settings.brightness !== brightness))
     );
   });
   const label = (p: { name_en: string; name_pt: string }) => (i18n.lang === "pt" ? p.name_pt : p.name_en);
@@ -62,7 +65,11 @@
     );
 
   onMount(() => {
-    run(keyboardLight);
+    if (!kept) run(keyboardLight);
+  });
+
+  onDestroy(() => {
+    kept = light ? { light, pattern, speed, brightness } : null;
   });
 </script>
 
