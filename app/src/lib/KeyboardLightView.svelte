@@ -1,6 +1,6 @@
 <script module lang="ts">
   // Sobrevive à troca de aba (a tela é desmontada): estado lido e rascunho.
-  let kept: { light: LightState; pattern: number; speed: number; brightness: number } | null = null;
+  let kept: { light: LightState; pattern: number; speed: number; brightness: number; color: number } | null = null;
 </script>
 
 <script lang="ts">
@@ -17,16 +17,20 @@
   let pattern = $state(kept?.pattern ?? 1);
   let speed = $state(kept?.speed ?? 1);
   let brightness = $state(kept?.brightness ?? 0);
+  let color = $state(kept?.color ?? 0);
 
   const current = $derived(light?.patterns.find((p) => p.id === pattern) ?? null);
   const dirty = $derived.by(() => {
     if (!light) return false;
     return (
       pattern !== light.active ||
-      (current?.settings != null && (current.settings.speed !== speed || current.settings.brightness !== brightness))
+      (current?.settings != null && (current.settings.speed !== speed || current.settings.brightness !== brightness ||
+          (current.has_color && current.settings.color !== color)))
     );
   });
   const label = (p: { name_en: string; name_pt: string }) => (i18n.lang === "pt" ? p.name_pt : p.name_en);
+
+  const colorLabel = (c: { name_en: string; name_pt: string }) => (i18n.lang === "pt" ? c.name_pt : c.name_en);
 
   function load(next: LightState) {
     light = next;
@@ -41,6 +45,7 @@
     if (settings) {
       speed = Math.max(settings.speed, light!.speed_min);
       brightness = settings.brightness;
+    color = settings.color;
     }
   }
 
@@ -60,7 +65,9 @@
   const save = () =>
     run(
       () =>
-        setKeyboardLight(pattern, current?.has_speed ? speed : null, current?.has_brightness ? brightness : null),
+        setKeyboardLight(pattern, current?.has_speed ? speed : null, current?.has_brightness ? brightness : null,
+          current?.has_color ? color : null,
+        ),
       t("Gravado e conferido no teclado."),
     );
 
@@ -69,7 +76,7 @@
   });
 
   onDestroy(() => {
-    kept = light ? { light, pattern, speed, brightness } : null;
+    kept = light ? { light, pattern, speed, brightness, color } : null;
   });
 </script>
 
@@ -113,6 +120,25 @@
           <input type="range" min={light.brightness_min} max={light.brightness_max} bind:value={brightness} disabled={busy || !current.has_brightness} />
         </label>
         {#if !current.has_brightness}<p class="muted">{t("Este padrão não tem brilho.")}</p>{/if}
+        {#if current.has_color}
+          <div class="colors" role="radiogroup" aria-label={t("Cor")}>
+            <span>{t("Cor")}</span>
+            {#each light.colors.filter((c) => c.id < 7 || current.has_random_color) as c}
+              <button
+                role="radio"
+                aria-checked={color === c.id}
+                class="pattern"
+                class:selected={color === c.id}
+                disabled={busy}
+                onclick={() => (color = c.id)}
+              >
+                {colorLabel(c)}
+              </button>
+            {/each}
+          </div>
+        {:else}
+          <p class="muted">{t("Este padrão não tem cor.")}</p>
+        {/if}
       {:else}
         <p class="muted">{t("Este padrão não tem ajustes.")}</p>
       {/if}
@@ -152,6 +178,12 @@
   .num {
     opacity: 0.6;
     min-width: 1.4em;
+  }
+  .colors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
   .slider {
     display: grid;

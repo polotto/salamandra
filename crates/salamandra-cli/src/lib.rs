@@ -20,7 +20,7 @@ uso: salamandra <comando>
   k500 probe                           diagnóstico: testa a leitura de cada report do teclado
   k500 watch [segundos]                mostra, ao vivo, os bytes do perfil que mudam (só leitura)
   k500 led                             mostra o padrão de luz ativo e seus ajustes
-  k500 led <padrão> [--speed 1-4] [--brightness 0-4]   GRAVA padrão, velocidade e brilho (padrão 1 a 22)
+  k500 led <padrão> [--speed 1-4] [--brightness 0-4] [--color 0-7]   GRAVA padrão, velocidade, brilho e cor (padrão 1 a 22; 7 = aleatória)
   k500 set-byte <índice> <hex>         GRAVA um byte do perfil (lê, troca 1 byte, regrava e confere)
   k500 restore <pasta>                 GRAVA de volta o perfil salvo por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
@@ -476,7 +476,7 @@ pub fn k500_led<T: Transport>(transport: T, args: &[&str]) -> Result<String, Err
     }
     let wants_change = !args.is_empty();
     let mut pattern: Option<u8> = None;
-    let (mut speed, mut brightness) = (None, None);
+    let (mut speed, mut brightness, mut color) = (None, None, None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let number = |v: Option<&&str>| -> Result<u8, Error> {
@@ -486,6 +486,7 @@ pub fn k500_led<T: Transport>(transport: T, args: &[&str]) -> Result<String, Err
         match *arg {
             "--speed" => speed = Some(number(it.next())?),
             "--brightness" => brightness = Some(number(it.next())?),
+            "--color" => color = Some(number(it.next())?),
             n if n.parse::<u8>().is_ok() && pattern.is_none() => pattern = n.parse().ok(),
             other => return Err(invalid(format!("argumento desconhecido: {other}"))),
         }
@@ -499,6 +500,9 @@ pub fn k500_led<T: Transport>(transport: T, args: &[&str]) -> Result<String, Err
             let mut out = led::with_pattern(block, target)?;
             if speed.is_some() || brightness.is_some() {
                 out = led::with_speed_brightness(&out, target, speed, brightness)?;
+            }
+            if let Some(c) = color {
+                out = led::with_color(&out, target, c)?;
             }
             Ok(out)
         })?

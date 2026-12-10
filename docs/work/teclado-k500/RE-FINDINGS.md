@@ -169,4 +169,7 @@ precisam do teste com o `k500 info`.
   só os modos com a flag ligada aceitam aquele ajuste (por exemplo, modo 1 não tem velocidade).
 - Cuidado: ao trocar brilho ou padrão no teclado, a leitura do perfil volta zerada por cerca de 0,4 s
   (bytes 55 a 132). O `set-byte` exige a marca `5A A5` nos bytes 6 e 129, e duas leituras iguais.
+- Paleta (índice do nibble baixo do primeiro byte do par, conferida a olho no padrão 14, 10/12/2026):
+  0 vermelho, 1 amarelo, 2 verde, 3 azul, 4 roxo, 5 magenta, 6 branco azulado, 7 aleatória (passa por todas as cores).
+  Direção: nenhum dos 22 modos do `Cfg.ini` a usa, então o app não a expõe e a gravação a preserva.
 - Em aberto: onde o oficial grava o código de hardware do efeito (`LedOpt` coluna 2); o byte 13 guarda o índice, não o código.
