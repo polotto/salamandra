@@ -404,9 +404,12 @@ pub fn k500_info<T: Transport>(transport: T) -> Result<String, Error> {
     let sig = kb.signature()?;
     let mut out = String::new();
     say!(out, "assinatura: {}", describe_signature(&sig));
-    if !kb.is_k500()? {
-        say!(out, "não é um K500-B94: nada mais foi lido");
-        return Ok(out);
+    if sig != salamandra_driver_k500::SIGNATURE {
+        // O USB ID já é o do K500-B94; a assinatura diferente só é anotada.
+        say!(
+            out,
+            "aviso: assinatura diferente da esperada; seguindo só com leitura"
+        );
     }
     say!(
         out,
@@ -916,13 +919,13 @@ mod k500_tests {
     }
 
     #[test]
-    fn info_stops_on_an_unknown_signature() {
+    fn info_notes_an_unknown_signature_and_keeps_reading() {
         let fake = Fake {
             last: vec![],
             signature: [9, 9, 9, 9, 9, 9],
         };
         let text = k500_info(fake).unwrap();
-        assert!(text.contains("não é um K500-B94"), "{text}");
-        assert!(!text.contains("perfil"));
+        assert!(text.contains("aviso: assinatura diferente"), "{text}");
+        assert!(text.contains("perfil (0xb6)"), "{text}");
     }
 }

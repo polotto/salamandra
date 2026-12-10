@@ -249,7 +249,10 @@ impl Transport for K500Transport {
         let id = *report
             .first()
             .ok_or_else(|| Error::Invalid("report vazio".into()))?;
-        self.device(id)?.0.send_feature_report(report).map_err(io)
+        let (device, declared) = self.device(id)?;
+        device
+            .send_feature_report(salamandra_driver_k500::fit_report(report, declared)?)
+            .map_err(io)
     }
 
     fn get_feature(&mut self, report_id: u8, size: usize) -> Result<Vec<u8>, Error> {
@@ -350,7 +353,7 @@ pub fn k500_probe() -> Result<Vec<String>, Error> {
             ));
         }
         if info.usage_page() == USAGE_PAGE {
-            let sent = device.send_feature_report(&signature_report());
+            let sent = device.send_feature_report(&signature_report()[..6]);
             lines.push(format!("{head} envia 05 81: {sent:?}"));
             std::thread::sleep(std::time::Duration::from_millis(20));
             for (id, len) in [(5u8, 6usize), (5, 7), (5, 9), (6, 0x408)] {

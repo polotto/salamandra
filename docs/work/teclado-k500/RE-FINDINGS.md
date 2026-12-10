@@ -112,3 +112,11 @@ teclado comum (67 bytes, sem Feature). Por isso o Salamandra escolhe o dispositi
 report ID declarado no descritor (5 comando, 6 dados), não pelo tamanho: no Windows são
 handles separados, no macOS um só atende todos. A assinatura e o efeito das leituras ainda
 precisam do teste com o `k500 info`.
+
+### Teste real no macOS (10/12/2026, `salamandra k500 probe`)
+- Ler o report 5 (6 bytes) antes de qualquer envio funciona e devolve `05 01 02 00 00 00`.
+  Os reports 6 e 8 não respondem sem uma consulta antes.
+- Enviar `05 81` com 9 bytes falha (`device not responding`): o descritor declara o report 5 com
+  6 bytes (ID e 5). O Salamandra agora ajusta cada envio ao tamanho declarado (só descarta zeros).
+  As leituras depois do envio falho dão `not ready`.
+- Faltava confirmar, com o envio de 6 bytes, qual é a assinatura de verdade.

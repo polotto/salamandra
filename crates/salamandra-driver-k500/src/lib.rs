@@ -150,11 +150,14 @@ impl<T: Transport> Keyboard<T> {
         self.transport.set_feature(&signature_report())?;
         std::thread::sleep(self.read_delay);
         let r = self.transport.get_feature(REPORT_COMMAND, 7)?;
-        if r.len() < 7 || r[0] != REPORT_COMMAND {
+        // O descritor do teclado declara o report 5 com 6 bytes (ID e 5 de dados), então o
+        // macOS devolve só isso; sobra zero à direita.
+        if r.len() < 6 || r[0] != REPORT_COMMAND {
             return Err(Error::BadResponse(r));
         }
         let mut sig = [0u8; 6];
-        sig.copy_from_slice(&r[1..7]);
+        let n = (r.len() - 1).min(6);
+        sig[..n].copy_from_slice(&r[1..1 + n]);
         Ok(sig)
     }
 
@@ -469,6 +472,45 @@ pub fn feature_reports(descriptor: &[u8]) -> Vec<(u8, usize)> {
     bits.into_iter()
         .map(|(r, b)| (r, b.div_ceil(8) + usize::from(r != 0)))
         .collect()
+}
+
+/// Ajusta um report ao tamanho que o descritor declara (contando o ID). Zeros à direita
+/// além disso são descartados; dado diferente de zero ali é erro, nunca é cortado. Alguns
+/// sistemas (macOS) recusam o envio com tamanho diferente do declarado.
+pub fn fit_report(report: &[u8], declared: usize) -> Result<&[u8], Error> {
+    if report.len() <= declared {
+        return Ok(report);
+    }
+    if report[declared..].iter().any(|b| *b != 0) {
+        return Err(Error::Invalid(format!(
+            "o report {} tem {} bytes e o teclado declara {declared}",
+            report.first().copied().unwrap_or(0),
+            report.len()
+        )));
+    }
+    Ok(&report[..declared])
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    #[test]
+    fn drops_only_trailing_zeros() {
+        let q = query_report(CMD_READ_PROFILE, 0xB6);
+        assert_eq!(fit_report(&q, 6).unwrap(), &q[..6]);
+        assert_eq!(fit_report(&signature_report(), 6).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn refuses_to_cut_data() {
+        assert!(fit_report(&[5, 1, 2, 3, 4, 5, 9], 6).is_err());
+    }
+
+    #[test]
+    fn keeps_a_report_that_already_fits() {
+        assert_eq!(fit_report(&[6, 1], 0x408).unwrap(), &[6, 1]);
+    }
 }
 
 #[cfg(test)]
