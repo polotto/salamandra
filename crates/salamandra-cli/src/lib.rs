@@ -16,6 +16,7 @@ uso: salamandra <comando>
 
   --model <id>                         escolhe o modelo quando há mais de um mouse (ou SALAMANDRA_MODEL)
   devices                              lista os dispositivos conectados e o que cada um faz
+  k500 interfaces                      diagnóstico: lista as interfaces HID do teclado e seus descritores
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
@@ -376,7 +377,15 @@ pub fn run(args: &[String]) -> Result<String, Error> {
     if cmd == "k500" {
         return match a.as_slice() {
             ["info"] => k500_info(salamandra_hid::K500Transport::open()?),
-            _ => Err(invalid("uso: salamandra k500 info")),
+            ["interfaces"] => {
+                let lines = salamandra_hid::k500_interfaces()?;
+                Ok(if lines.is_empty() {
+                    "nenhuma interface do teclado\n".to_string()
+                } else {
+                    lines.join("\n") + "\n"
+                })
+            }
+            _ => Err(invalid("uso: salamandra k500 <info|interfaces>")),
         };
     }
     if cmd == "devices" {

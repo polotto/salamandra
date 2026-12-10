@@ -255,6 +255,45 @@ impl Transport for K500Transport {
     }
 }
 
+/// Diagnóstico: cada interface HID do teclado (qualquer usage page), com o maior
+/// Feature Report do descritor e o descritor em hexadecimal. Só lê.
+pub fn k500_interfaces() -> Result<Vec<String>, Error> {
+    use salamandra_driver_k500::{feature_report_len, PRODUCT_ID, VENDOR_ID};
+    let api = HidApi::new().map_err(io)?;
+    let mut lines = Vec::new();
+    for info in api.device_list() {
+        if info.vendor_id() != VENDOR_ID || info.product_id() != PRODUCT_ID {
+            continue;
+        }
+        let head = format!(
+            "interface {} página {:04x} uso {:04x}",
+            info.interface_number(),
+            info.usage_page(),
+            info.usage()
+        );
+        let detail = match info.open_device(&api) {
+            Err(e) => format!("não abriu: {e}"),
+            Ok(device) => {
+                let mut d = [0u8; 4096];
+                match device.get_report_descriptor(&mut d) {
+                    Err(e) => format!("sem descritor: {e}"),
+                    Ok(n) => format!(
+                        "feature {} bytes; descritor ({n} bytes): {}",
+                        feature_report_len(&d[..n]),
+                        d[..n]
+                            .iter()
+                            .map(|b| format!("{b:02x}"))
+                            .collect::<Vec<_>>()
+                            .join("")
+                    ),
+                }
+            }
+        };
+        lines.push(format!("{head}: {detail}"));
+    }
+    Ok(lines)
+}
+
 /// Modelos que o Salamandra conhece, para listar na interface.
 pub fn known_models() -> &'static [DeviceSpec] {
     MODELS
