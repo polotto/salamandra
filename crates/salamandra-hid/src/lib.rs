@@ -168,19 +168,21 @@ pub fn connected_devices(registry: &Registry) -> Result<Vec<&'static DeviceInfo>
     Ok(found)
 }
 
-/// Transporte do teclado K500-B94: o oficial usa uma interface para consultas (report 5)
-/// e outra para dados (report 6). Cada uma é escolhida pelo maior Feature Report que declara.
+/// Transporte do teclado K500-B94. Cada Feature Report vai para o dispositivo HID cujo
+/// descritor o declara: no Windows são handles separados, no macOS um só atende todos.
 pub struct K500Transport {
-    command: HidDevice,
-    data: HidDevice,
+    devices: Vec<(HidDevice, Vec<u8>)>,
 }
 
 impl K500Transport {
     pub fn open() -> Result<Self, Error> {
-        use salamandra_driver_k500::{feature_report_len, Role, PRODUCT_ID, USAGE_PAGE, VENDOR_ID};
+        use salamandra_driver_k500::{
+            feature_reports, PRODUCT_ID, REPORT_COMMAND, REPORT_DATA, USAGE_PAGE, VENDOR_ID,
+        };
         let api = HidApi::new().map_err(io)?;
-        let (mut command, mut data) = (None, None);
+        let mut devices: Vec<(HidDevice, Vec<u8>)> = Vec::new();
         let mut last_error: Option<String> = None;
+        let mut seen = false;
         for info in api.device_list() {
             if info.vendor_id() != VENDOR_ID
                 || info.product_id() != PRODUCT_ID
@@ -188,6 +190,7 @@ impl K500Transport {
             {
                 continue;
             }
+            seen = true;
             let device = match info.open_device(&api) {
                 Ok(d) => d,
                 Err(e) => {
@@ -203,35 +206,36 @@ impl K500Transport {
                     continue;
                 }
             };
-            match Role::from_feature_len(feature_report_len(&descriptor[..n])) {
-                Some(Role::Command) if command.is_none() => command = Some(device),
-                Some(Role::Data) if data.is_none() => data = Some(device),
-                _ => {}
+            let ids = feature_reports(&descriptor[..n])
+                .into_iter()
+                .map(|(id, _)| id)
+                .collect();
+            devices.push((device, ids));
+        }
+        let has = |id: u8| devices.iter().any(|(_, ids)| ids.contains(&id));
+        if has(REPORT_COMMAND) && has(REPORT_DATA) {
+            return Ok(Self { devices });
+        }
+        if !seen && last_error.is_none() {
+            return Err(Error::NotFound);
+        }
+        Err(Error::Io(format!(
+            "o teclado foi achado, mas não os reports de configuração (5 e 6){}{}",
+            last_error.map_or(String::new(), |e| format!(" ({e})")),
+            if cfg!(target_os = "linux") {
+                ". No Linux, instale a regra udev do projeto."
+            } else {
+                ""
             }
-        }
-        match (command, data) {
-            (Some(command), Some(data)) => Ok(Self { command, data }),
-            (None, None) if last_error.is_none() => Err(Error::NotFound),
-            _ => Err(Error::Io(format!(
-                "o teclado foi achado, mas não as duas interfaces de configuração{}{}",
-                last_error.map_or(String::new(), |e| format!(" ({e})")),
-                if cfg!(target_os = "linux") {
-                    ". No Linux, instale a regra udev do projeto."
-                } else {
-                    ""
-                }
-            ))),
-        }
+        )))
     }
 
     fn device(&self, report_id: u8) -> Result<&HidDevice, Error> {
-        match report_id {
-            salamandra_driver_k500::REPORT_COMMAND => Ok(&self.command),
-            salamandra_driver_k500::REPORT_DATA => Ok(&self.data),
-            other => Err(Error::Invalid(format!(
-                "report {other} não existe no teclado"
-            ))),
-        }
+        self.devices
+            .iter()
+            .find(|(_, ids)| ids.contains(&report_id))
+            .map(|(d, _)| d)
+            .ok_or_else(|| Error::Invalid(format!("report {report_id} não existe no teclado")))
     }
 }
 
@@ -258,7 +262,7 @@ impl Transport for K500Transport {
 /// Diagnóstico: cada interface HID do teclado (qualquer usage page), com o maior
 /// Feature Report do descritor e o descritor em hexadecimal. Só lê.
 pub fn k500_interfaces() -> Result<Vec<String>, Error> {
-    use salamandra_driver_k500::{feature_report_len, PRODUCT_ID, VENDOR_ID};
+    use salamandra_driver_k500::{feature_reports, PRODUCT_ID, VENDOR_ID};
     let api = HidApi::new().map_err(io)?;
     let mut lines = Vec::new();
     for info in api.device_list() {
@@ -278,8 +282,8 @@ pub fn k500_interfaces() -> Result<Vec<String>, Error> {
                 match device.get_report_descriptor(&mut d) {
                     Err(e) => format!("sem descritor: {e}"),
                     Ok(n) => format!(
-                        "feature {} bytes; descritor ({n} bytes): {}",
-                        feature_report_len(&d[..n]),
+                        "features (id, bytes) {:?}; descritor ({n} bytes): {}",
+                        feature_reports(&d[..n]),
                         d[..n]
                             .iter()
                             .map(|b| format!("{b:02x}"))

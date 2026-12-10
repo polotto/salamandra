@@ -104,6 +104,11 @@ de tecla e restauração, idioma.
 
 ## Leitura pelo Salamandra (`salamandra k500 info`)
 Só lê: assinatura (`0x81`), perfil (`0x83`, página `0xB6`) e matriz (`0x84`, página `0xD4`).
-As interfaces HID são escolhidas pelo maior Feature Report do descritor: `0x408` dados,
-6 a 9 comandos (o oficial usa 6, as consultas enviam 7 ou 9; conferir no teclado) e `0x17E`
-música. Nada disso foi testado no teclado físico: o primeiro resultado real fecha esses números.
+
+Visto no teclado real (macOS, 10/12/2026, `salamandra k500 interfaces`): a USB interface 1
+aparece em seis coleções (páginas `0001`, `000c`, `ff00`...), todas com o mesmo descritor de
+251 bytes, cujo maior Feature Report tem 1032 bytes (`0x408`, report 6). A interface 0 é o
+teclado comum (67 bytes, sem Feature). Por isso o Salamandra escolhe o dispositivo pelo
+report ID declarado no descritor (5 comando, 6 dados), não pelo tamanho: no Windows são
+handles separados, no macOS um só atende todos. A assinatura e o efeito das leituras ainda
+precisam do teste com o `k500 info`.
