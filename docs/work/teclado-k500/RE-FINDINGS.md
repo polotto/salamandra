@@ -200,8 +200,9 @@ Só análise do oficial; nada foi gravado no teclado.
   `06`: modificador, `E0` a `E7` no byte 3. `0B`, `0C`, `0D`, `0E`, `12`, `20`: funções do teclado (luz, perfil,
   macro); a entrada 65 (tipo `20`) é provavelmente a tecla Fn. As extras de 60 a 81 guardam essas funções (camada Fn).
 - As entradas são posições da matriz, não teclas na ordem do teclado. O nome vem do uso HID que cada uma guarda.
-- `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum ou
-  modificador (a entrada extra, quando a tecla é indireta); mídia, funções e macros não são trocadas.
+- `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum,
+  modificador ou mídia (`media:play`; a entrada extra, quando a tecla é indireta); funções e macros não são trocadas.
+  Mídia tem teste só com fakes; play (0xCD) e mute (0xE2) foram gravados e testados ao vivo em 11/12/2026; 0xE9 e 0xEA vieram de fábrica; os outros 8 faltam conferir.
   A gravação lê duas vezes, exige matriz plausível (zerada por instantes após troca de luz não passa), regrava a
   matriz inteira e confere a releitura.
 - **Confirmado no teclado real (11/12/2026):** `k500 remap 1 x` (tecla comum) e `k500 remap 0 x` (Esc, indireta)

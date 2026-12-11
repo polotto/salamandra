@@ -85,7 +85,7 @@
     "Enter", "Left Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Right Shift", "Left Ctrl", "Left Win", "Left Alt", "Space", "Right Alt", "Fn", "Menu", "Right Ctrl"];
   let keys = {
     keys: keyLabels.map((name, index) => ({ index, name, editable: !["Fn", "Space"].includes(name) })),
-    choices: [["A", 4], ["B", 5], ["Caps Lock", 57], ["Left Ctrl", 224], ["Esc", 41], ["F13", 104], ["Volume Up", 128]].map(([name, usage]) => ({ name, usage })),
+    choices: [["A", 4], ["B", 5], ["Caps Lock", 57], ["Left Ctrl", 224], ["Esc", 41], ["F13", 104], ["Volume Up", 128]].map(([name, usage]) => ({ name, usage, media: name === "Volume Up" })),
   };
 
   const handlers = {

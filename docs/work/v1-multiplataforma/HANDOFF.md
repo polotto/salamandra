@@ -94,6 +94,7 @@ com Svelte 5 (app).
 - Feito: luz (22 padrões com nome, velocidade, brilho e cor), troca de tecla por tecla
   (`k500 keys`, `remap`, `restore-keys`), aba Teclas no app. Remapeamento confirmado no teclado real,
   em tecla direta e indireta, sem religar. Detalhes em `docs/work/teclado-k500/RE-FINDINGS.md`.
+- Mídia por tecla (tipo 04) implementada e testada com fakes; play e mute confirmados ao vivo (11/12/2026); faltam os outros 8 usos.
 - Barra lateral agrupada por dispositivo (mouse, teclado, computador), esconde dispositivo
   desconectado. Perfis do mouse viraram abas no topo da página (PR 51).
 - Pendente, precisa do teclado à mão: luz por tecla e modo jogo (sem comando de leitura, falta a

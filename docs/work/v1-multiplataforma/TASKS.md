@@ -68,6 +68,6 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 - [x] F.2 matriz de teclas decodificada e troca de tecla (CLI e aba Teclas)
 - [x] F.3 barra lateral por dispositivo, perfis em abas
 - [ ] F.4 luz por tecla e modo jogo (teclado à mão)
-- [ ] F.5 macros do teclado, mídia e função, camada Fn
+- [ ] F.5 macros do teclado e camada Fn. Mídia por tecla feita no código (`k500 remap <i> media:play`, seletor na aba Teclas), falta conferir no teclado real
 - [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
 - [x] F.7 rodada de qualidade do layout: `node app/scripts/layout/shots.mjs` (capturas e medição)

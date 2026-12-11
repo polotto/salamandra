@@ -210,6 +210,7 @@ export interface KeyInfo {
 export interface KeyChoice {
   usage: number;
   name: string;
+  media: boolean;
 }
 
 export interface KeysState {

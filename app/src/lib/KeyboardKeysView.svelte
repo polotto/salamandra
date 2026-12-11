@@ -9,7 +9,8 @@
   let message = $state<string | null>(null);
   let busy = $state(false);
   let selected = $state<number | null>(null);
-  let usage = $state(0x04);
+  let choice = $state("k4");
+  const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
   const current = $derived(state_?.keys.find((k) => k.index === selected) ?? null);
 
@@ -30,13 +31,16 @@
   function pick(index: number) {
     selected = index;
     const name = state_?.keys.find((k) => k.index === index)?.name;
-    usage = state_?.choices.find((c) => c.name === name)?.usage ?? usage;
+    const found = state_?.choices.find((c) => (c.media ? `media:${c.name}` : c.name) === name);
+    if (found) choice = keyOf(found);
   }
 
   const apply = () => {
     if (selected === null) return;
     const index = selected;
-    run(() => setKeyboardKey(index, usage), t("Tecla trocada e conferida no teclado."));
+    const c = state_?.choices.find((x) => keyOf(x) === choice);
+    if (!c) return;
+    run(() => setKeyboardKey(index, c.usage, c.media), t("Tecla trocada e conferida no teclado."));
   };
 
   onMount(() => {
@@ -78,15 +82,15 @@
         {#if current.editable}
           <label class="row">
             <span>{t("Nova função")}</span>
-            <select bind:value={usage} disabled={busy}>
+            <select bind:value={choice} disabled={busy}>
               {#each state_.choices as c}
-                <option value={c.usage}>{c.name}</option>
+                <option value={keyOf(c)}>{c.media ? `${t("mídia")}: ${c.name}` : c.name}</option>
               {/each}
             </select>
           </label>
           <button class="primary" disabled={busy} onclick={apply}>{t("Trocar tecla")}</button>
         {:else}
-          <p class="muted">{t("Esta tecla não pode ser trocada aqui (mídia, luz, macro ou Fn).")}</p>
+          <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, macro ou Fn).")}</p>
         {/if}
         <p class="muted">{t("Cada troca é gravada na hora. Para desfazer, troque de volta.")}</p>
       </section>
