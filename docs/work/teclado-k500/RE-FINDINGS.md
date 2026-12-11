@@ -203,6 +203,10 @@ Só análise do oficial; nada foi gravado no teclado.
 - `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum ou
   modificador (a entrada extra, quando a tecla é indireta); mídia, funções e macros não são trocadas.
   A gravação lê duas vezes, exige matriz plausível (zerada por instantes após troca de luz não passa), regrava a
-  matriz inteira e confere a releitura. Ainda **não foi gravado no teclado real**: só testado com teclado de mentira.
+  matriz inteira e confere a releitura.
+- **Confirmado no teclado real (11/12/2026):** `k500 remap 1 x` (tecla comum) e `k500 remap 0 x` (Esc, indireta)
+  fazem a tecla escrever `x` na hora, sem reconectar e sem regravar o perfil. `k500 remap` de volta restaura.
+  Cuidado ao testar: trocar uma tecla por F5 não mostra efeito num campo de texto e parece "tecla morta";
+  teste com uma letra.
 - Falta: macros (páginas `0xDC` a `0xE8`), mídia e funções por tecla, camada Fn.
 
