@@ -198,7 +198,7 @@ Só análise do oficial; nada foi gravado no teclado.
   de 16 bits nos bytes 2 e 3 (`0183` mídia, `ea` volume-, `e9` volume+, `e2` mudo, `b6` anterior, `b5` próxima,
   `cd` tocar, `b7` parar, `018a` e-mail, `0223` página inicial, `0194` meu computador, `0192` calculadora).
   `06`: modificador, `E0` a `E7` no byte 3. `0B`, `0C`, `0D`, `0E`, `12`, `20`: funções do teclado (luz, perfil,
-  macro); a entrada 65 (tipo `20`) é provavelmente a tecla Fn. As extras de 60 a 81 guardam essas funções (camada Fn).
+  macro); a entrada 65 (tipo `20`) é provavelmente a tecla Fn. As extras de 60 a 81 guardam essas funções (só 6 são usadas por Fn + tecla; ver Camada Fn).
 - As entradas são posições da matriz, não teclas na ordem do teclado. O nome vem do uso HID que cada uma guarda.
 - `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum,
   modificador ou mídia (`media:play`; a entrada extra, quando a tecla é indireta); funções e macros não são trocadas.
@@ -223,5 +223,19 @@ Só análise do oficial; nada foi gravado no teclado.
 - `k500 macro-set <1-32> [--repeat N] <passos>`, `k500 macro-key <índice> <1-32> [count|held|press]`,
   `k500 restore-macros <pasta>` (o `k500 dump` agora salva as 4 páginas). Confirmado: macro `h i` numa
   tecla digitou `hi`; backup restaurado byte a byte. Modos `held` (04) e `press` (02) confirmados ao vivo; espera longa gravada (200 ms), temporização ainda não medida.
-- Falta: camada Fn.
+- Camada Fn: ver a seção abaixo.
+
+### Camada Fn: leitura da matriz real (11/12/2026, só leitura)
+- Só a entrada 65 é função direta (`20 00 00 00`, a tecla Fn). Nenhuma outra das 132 entradas é função.
+- Extras 132 a 143: F1 a F12 (alvos das entradas indiretas). 144 a 165: Win, Esc, teclas de navegação e dígitos.
+- Extras 180 a 191: os 12 usos de mídia (`04`).
+- Extras 192 a 213 (as "60 a 81" acima): funções, todas de fábrica: `0E 00 00 01/05/04/07/09`, `0B 00 03 00`,
+  `12 00 03 00`, `0C 00 01 00`/`02 00`, `0D 00 02 00`/`01 00`, `0B 00 00 20` a `24`.
+- **Teste ao vivo (11/12/2026):** gravei as letras `a` a `v` nas extras 60 a 81 (192 a 213) e o dono apertou Fn + tecla.
+  Fn + Win = extra 60 (`a`, de fábrica `0E 00 00 01`); Fn + Esc = extra 61 (`b`, `0E 00 00 05`);
+  Fn + Cima = extra 66 (`g`, `0C 00 01 00`); Fn + Baixo = extra 67 (`h`, `0C 00 02 00`);
+  Fn + Esquerda = extra 68 (`i`, `0D 00 02 00`); Fn + Direita = extra 69 (`j`, `0D 00 01 00`).
+  Ou seja, Fn + tecla lê a extra e a camada Fn é editável pela matriz. Fn + F1 a F12 e Fn + Alt não produziram nada: o firmware trata luz e perfil sem passar pelas extras (a sequência `babbaaaigjhghg` do dono era ruído). Só Win, Esc e as 4 setas usam as extras; as outras 16 não foram ligadas a nenhuma combinação testada.
+  Teclado restaurado byte a byte (`k500 restore-keys`).
+- Falta: decidir se o app edita os 6 atalhos (Win, Esc e setas); as outras 16 extras não têm combinação conhecida.
 

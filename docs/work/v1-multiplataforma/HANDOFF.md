@@ -99,7 +99,7 @@ com Svelte 5 (app).
 - Barra lateral agrupada por dispositivo (mouse, teclado, computador), esconde dispositivo
   desconectado. Perfis do mouse viraram abas no topo da página (PR 51).
 - Pendente, precisa do teclado à mão: luz por tecla e modo jogo (sem comando de leitura, falta a
-  tabela tecla para LED); macros (páginas `0xDC` a `0xE8`); teclas de mídia e função; camada Fn.
+  tabela tecla para LED); macros (páginas `0xDC` a `0xE8`); teclas de mídia e função; camada Fn (testada ao vivo: só Win, Esc e setas usam as extras 60 a 69; falta decidir a edição).
 - Pendente, precisa do Mac Air: conferir ao vivo as correções de Hyper e de janela da PR 38.
 - Layout: eixo único de margem (`--gutter`), rodapé fixo e capturas por `app/scripts/layout/shots.mjs` (0 achados).
 - Evidência do layout (11/12/2026): `node app/scripts/layout/shots.mjs` gera 44 capturas (11 telas, claro e escuro, 900x600 e 1400x900) e `report.json`; resultado 0 achados. Roda no `verify` quando há Chrome.
