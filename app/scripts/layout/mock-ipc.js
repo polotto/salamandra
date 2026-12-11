@@ -91,6 +91,8 @@
     steps: i === 0 ? [{ key: 4, down: true, delay_ms: 10 }, { key: 4, down: false, delay_ms: 10 }, { key: 5, down: true, delay_ms: 150 }, { key: 5, down: false, delay_ms: 10 }] : [],
   }));
 
+  const gameLight = { groups: Array.from({ length: 5 }, (_, g) => Array.from({ length: 126 }, (_, i) => (g === 0 && i % 7 === 0 ? "ff0000" : "000000"))) };
+
   const handlers = {
     connect: () => (empty ? Promise.reject("Mouse não encontrado") : snapshot()),
     connected_mice: () => (empty ? [] : [{ id: model.id, name: model.name }]),
@@ -127,6 +129,9 @@
     set_keyboard_key: () => clone(keys),
     keyboard_macros: () => kbMacros.map((m) => clone(m)),
     set_keyboard_macro: (a) => { kbMacros[a.slot - 1] = { slot: a.slot, repeat: a.repeat, steps: a.steps, supported: true, names: [] }; return kbMacros.map((m) => clone(m)); },
+    keyboard_game_light: () => clone(gameLight),
+    set_keyboard_game_key: (a) => { gameLight.groups[a.group][a.led] = a.color.replace("#", ""); return clone(gameLight); },
+    fill_keyboard_game_group: (a) => { gameLight.groups[a.group] = Array(126).fill(a.color.replace("#", "")); return clone(gameLight); },
     assign_keyboard_macro: () => clone(keys),
     dialog_open: () => null,
     dialog_open_app: () => "/Applications/Safari.app",

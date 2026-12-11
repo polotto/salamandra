@@ -50,9 +50,12 @@ pub const CMD_READ_KEYS: u8 = 0x84;
 pub const CMD_WRITE_PROFILE: u8 = 0x03;
 /// Grava a matriz de teclas (`FUN_004458e0`).
 pub const CMD_WRITE_KEYS: u8 = 0x04;
+/// Grava uma página do modo jogo: `09 page 00 40 00 00 00` + 1024 bytes.
+pub const CMD_WRITE_GAME: u8 = 0x09;
 /// Grava uma página de macros (`FUN_00445c00`): `05 page 00 40 00 00 00` + 1024 bytes.
 pub const CMD_WRITE_MACROS: u8 = 0x05;
 
+pub mod game;
 /// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
 /// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
 pub mod keys;
@@ -63,6 +66,8 @@ pub mod page {
     pub const PROFILE: u8 = 0xB6;
     pub const RGB_TABLE: u8 = 0xB8;
     pub const GAME: u8 = 0xBC;
+    /// Segunda página do modo jogo (`GameAddr + 4`).
+    pub const GAME_2: u8 = 0xC0;
     pub const KEYS: u8 = 0xD4;
     /// Buffers de macro (`FUN_0040d3d0`); a leitura usa o mesmo comando da matriz.
     pub const MACROS: [u8; 4] = [0xDC, 0xE0, 0xE4, 0xE8];
@@ -116,6 +121,23 @@ pub fn write_keys_report(page: u8, matrix: &[u8]) -> Result<Vec<u8>, Error> {
     r[2] = page;
     r[4] = 0x40;
     r[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].copy_from_slice(matrix);
+    Ok(r)
+}
+
+/// Grava uma página do modo jogo: `06 09 page 00 40 00 00 00` + 1024 bytes (`FUN_00445830`).
+pub fn write_game_report(page: u8, data: &[u8]) -> Result<Vec<u8>, Error> {
+    if page != page::GAME && page != page::GAME_2 {
+        return Err(Error::Invalid(format!(
+            "página {page:#04X} não é do modo jogo (BC ou C0)"
+        )));
+    }
+    check_len("página do modo jogo", data, KEY_MATRIX_LEN)?;
+    let mut r = vec![0u8; 1 + DATA_PAYLOAD];
+    r[0] = REPORT_DATA;
+    r[1] = CMD_WRITE_GAME;
+    r[2] = page;
+    r[4] = 0x40;
+    r[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].copy_from_slice(data);
     Ok(r)
 }
 
@@ -219,6 +241,21 @@ impl<T: Transport> Keyboard<T> {
             )));
         }
         self.read_page(CMD_READ_KEYS, page, KEY_MATRIX_LEN)
+    }
+
+    /// Grava as cores por tecla dos 5 modos de jogo (Fn + 1 a 5). O teclado não permite ler o que
+    /// havia antes nem conferir depois: o efeito só se vê no teclado.
+    pub fn set_game_light(&mut self, groups: &[Vec<game::Rgb>]) -> Result<(), Error> {
+        let pages = game::pages(&game::encode(groups)?)?;
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        for (page, data) in [page::GAME, page::GAME_2].into_iter().zip(pages.iter()) {
+            self.transport
+                .set_feature(&write_game_report(page, data)?)?;
+            std::thread::sleep(WRITE_DELAY);
+        }
+        Ok(())
     }
 
     /// Regrava uma página de macros salva antes (`k500 dump`). Recusa página zerada.
