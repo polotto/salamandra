@@ -47,11 +47,11 @@ pub struct LightState {
 }
 
 pub struct Lighting {
-    gateway: Box<dyn KeyboardGateway + Send + Sync>,
+    gateway: std::sync::Arc<dyn KeyboardGateway + Send + Sync>,
 }
 
 impl Lighting {
-    pub fn new(gateway: Box<dyn KeyboardGateway + Send + Sync>) -> Self {
+    pub fn new(gateway: std::sync::Arc<dyn KeyboardGateway + Send + Sync>) -> Self {
         Self { gateway }
     }
 
@@ -141,6 +141,14 @@ mod tests {
             *block = change(&block)?;
             Ok(())
         }
+
+        fn read_keys(&self) -> Result<Vec<u8>, Error> {
+            Err(Error::Invalid("sem teclas neste teste".into()))
+        }
+
+        fn update_keys(&self, _: crate::ports::ProfileChange) -> Result<(), Error> {
+            Err(Error::Invalid("sem teclas neste teste".into()))
+        }
     }
 
     fn lighting() -> (Lighting, std::sync::Arc<FakeKeyboard>) {
@@ -156,8 +164,17 @@ mod tests {
             fn update_profile(&self, c: crate::ports::ProfileChange) -> Result<(), Error> {
                 self.0.update_profile(c)
             }
+            fn read_keys(&self) -> Result<Vec<u8>, Error> {
+                self.0.read_keys()
+            }
+            fn update_keys(&self, c: crate::ports::ProfileChange) -> Result<(), Error> {
+                self.0.update_keys(c)
+            }
         }
-        (Lighting::new(Box::new(Shared(fake.clone()))), fake)
+        (
+            Lighting::new(std::sync::Arc::new(Shared(fake.clone()))),
+            fake,
+        )
     }
 
     #[test]

@@ -201,6 +201,22 @@ export interface LightColor {
   random: boolean;
 }
 
+export interface KeyInfo {
+  index: number;
+  name: string;
+  editable: boolean;
+}
+
+export interface KeyChoice {
+  usage: number;
+  name: string;
+}
+
+export interface KeysState {
+  keys: KeyInfo[];
+  choices: KeyChoice[];
+}
+
 export interface LightState {
   active: number;
   patterns: LightPattern[];

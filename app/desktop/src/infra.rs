@@ -48,6 +48,20 @@ impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
             salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
         keyboard.update_profile(change).map(|_| ())
     }
+
+    fn read_keys(&self) -> Result<Vec<u8>, Error> {
+        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut keyboard =
+            salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+        keyboard.read_keys(salamandra_driver_k500::page::KEYS)
+    }
+
+    fn update_keys(&self, change: salamandra_usecases::ports::ProfileChange) -> Result<(), Error> {
+        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut keyboard =
+            salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+        keyboard.update_keys(change).map(|_| ())
+    }
 }
 
 #[derive(Clone)]
