@@ -338,9 +338,9 @@ pub const MACRO_KIND: u8 = 0x10;
 pub enum MacroMode {
     /// Repete o número de vezes gravado no buffer.
     Count,
-    /// Repete até soltar a tecla.
+    /// Repete enquanto a tecla fica apertada (byte `04`, confirmado no teclado real).
     UntilReleased,
-    /// Repete até apertar qualquer tecla.
+    /// Aperta uma vez e repete até apertar de novo (byte `02`, confirmado no teclado real).
     UntilPressed,
 }
 
@@ -348,8 +348,8 @@ impl MacroMode {
     fn byte(self) -> u8 {
         match self {
             MacroMode::Count => 1,
-            MacroMode::UntilReleased => 2,
-            MacroMode::UntilPressed => 4,
+            MacroMode::UntilPressed => 2,
+            MacroMode::UntilReleased => 4,
         }
     }
 }
@@ -449,7 +449,7 @@ mod tests {
     fn with_macro_points_a_key_at_a_buffer_and_can_be_swapped_back() {
         let m = real();
         let out = with_macro(&m, 1, 4, MacroMode::UntilReleased).unwrap();
-        assert_eq!(&out[4..8], &[0x10, 0, 2, 4]);
+        assert_eq!(&out[4..8], &[0x10, 0, 4, 4]);
         assert_eq!(describe(resolve(&out, 1).unwrap()), "macro:5");
         assert_eq!(
             &with_macro(&m, 1, 0, MacroMode::Count).unwrap()[4..8],
@@ -457,7 +457,7 @@ mod tests {
         );
         assert_eq!(
             &with_macro(&m, 1, 31, MacroMode::UntilPressed).unwrap()[4..8],
-            &[0x10, 0, 4, 31]
+            &[0x10, 0, 2, 31]
         );
         // Volta para tecla comum e para mídia.
         assert_eq!(&with_key(&out, 1, 0x35).unwrap()[4..8], &[0, 0, 0, 0x35]);

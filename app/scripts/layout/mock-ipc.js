@@ -88,6 +88,11 @@
     choices: [["A", 4], ["B", 5], ["Caps Lock", 57], ["Left Ctrl", 224], ["Esc", 41], ["F13", 104], ["Volume Up", 128]].map(([name, usage]) => ({ name, usage, media: name === "Volume Up" })),
   };
 
+  const kbMacros = Array.from({ length: 32 }, (_, i) => ({
+    slot: i + 1, repeat: 1, supported: i !== 2, names: i === 0 ? ["a", "a", "b", "b"] : [],
+    steps: i === 0 ? [{ key: 4, down: true, delay_ms: 10 }, { key: 4, down: false, delay_ms: 10 }, { key: 5, down: true, delay_ms: 150 }, { key: 5, down: false, delay_ms: 10 }] : [],
+  }));
+
   const handlers = {
     connect: () => (empty ? Promise.reject("Mouse não encontrado") : snapshot()),
     connected_mice: () => (empty ? [] : [{ id: model.id, name: model.name }]),
@@ -122,6 +127,9 @@
     keyboard_connected: () => !empty,
     keyboard_keys: () => clone(keys),
     set_keyboard_key: () => clone(keys),
+    keyboard_macros: () => kbMacros.map((m) => clone(m)),
+    set_keyboard_macro: (a) => { kbMacros[a.slot - 1] = { slot: a.slot, repeat: a.repeat, steps: a.steps, supported: true, names: [] }; return kbMacros.map((m) => clone(m)); },
+    assign_keyboard_macro: () => clone(keys),
     dialog_open: () => null,
     dialog_open_app: () => "/Applications/Safari.app",
     dialog_save: () => null,

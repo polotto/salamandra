@@ -28,7 +28,7 @@ uso: salamandra <comando>
   k500 restore-keys <pasta>            GRAVA de volta a matriz salva por k500 dump
   k500 macros                          mostra os 32 buffers de macro em bytes (só leitura)
   k500 macro-set <1-32> [--repeat N] <passos...>   GRAVA uma macro (passo: a = apertar e soltar, +a = apertar, -a = soltar, wait=MS = esperar depois do passo anterior)
-  k500 macro-key <índice> <1-32> [count|held|press]   GRAVA numa tecla o disparo da macro (repetir N vezes, até soltar, até apertar outra tecla)
+  k500 macro-key <índice> <1-32> [count|held|press]   GRAVA numa tecla o disparo da macro (repetir N vezes; held = repete enquanto a tecla está apertada; press = liga e desliga a cada aperto)
   k500 restore-macros <pasta>          GRAVA de volta as páginas de macro salvas por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil, teclas e macros) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
@@ -1566,7 +1566,7 @@ mod k500_tests {
         let (t, kb3) = shared();
         let text = k500_macro_key(t, "1", "9", "held").unwrap();
         assert!(text.contains("tecla 1: b -> macro:9"), "{text}");
-        assert_eq!(&kb3.borrow().matrix[4..8], &[0x10, 0, 2, 8]);
+        assert_eq!(&kb3.borrow().matrix[4..8], &[0x10, 0, 4, 8]);
         // Volta com o remap indicado.
         let text = k500_remap(Shared(kb3.clone()), "1", "b").unwrap();
         assert!(text.contains("macro:9"), "{text}");
