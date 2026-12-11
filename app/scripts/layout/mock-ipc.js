@@ -89,7 +89,7 @@
   };
 
   const kbMacros = Array.from({ length: 32 }, (_, i) => ({
-    slot: i + 1, repeat: 1, supported: i !== 2, names: [],
+    slot: i + 1, repeat: 1, supported: i !== 2, names: i === 0 ? ["a", "a", "b", "b"] : [],
     steps: i === 0 ? [{ key: 4, down: true, delay_ms: 10 }, { key: 4, down: false, delay_ms: 10 }, { key: 5, down: true, delay_ms: 150 }, { key: 5, down: false, delay_ms: 10 }] : [],
   }));
 
