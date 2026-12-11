@@ -603,6 +603,7 @@ mod tests {
             ],
         };
         let before = k.transport.macros[&0xE0].clone();
+        let other = k.transport.macros[&0xDC].clone();
         let old = k.set_macro(9, &m).unwrap(); // buffer 9 = página E0, posição 1
         assert_eq!(old[..], before[0x80..0x100]);
         let after = &k.transport.macros[&0xE0];
@@ -610,7 +611,7 @@ mod tests {
         assert_eq!(after[0x100..], before[0x100..]);
         assert_eq!(&after[0x80..0x88], &[0, 2, 10, 4, 0x8A, 4, 0, 0]);
         // Outras páginas ficam como estavam.
-        assert_eq!(k.transport.macros[&0xDC], k.transport.macros[&0xDC].clone());
+        assert_eq!(k.transport.macros[&0xDC], other);
         let write = k
             .transport
             .sent

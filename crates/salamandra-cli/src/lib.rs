@@ -406,7 +406,12 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                 for page in salamandra_driver_k500::page::MACROS {
                     pages.push(kb.read_macro_page(page)?);
                 }
-                Ok(format_macros(&pages))
+                let text = format_macros(&pages);
+                Ok(if text.is_empty() {
+                    "nenhuma macro gravada (ou a leitura veio zerada; tente de novo)\n".to_string()
+                } else {
+                    text
+                })
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
             ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
@@ -891,6 +896,15 @@ pub fn k500_restore_macros<T: Transport>(transport: T, dir: &str) -> Result<Stri
         let data =
             std::fs::read(&path).map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
         pages.push((p, data));
+    }
+    // Confere tudo antes de gravar: uma página ruim não deixa as outras pela metade.
+    if let Some((p, _)) = pages
+        .iter()
+        .find(|(_, d)| d.len() != 1024 || d.iter().all(|b| *b == 0))
+    {
+        return Err(invalid(format!(
+            "macros-{p:02x}.bin inválido (tamanho ou zerado); nada foi gravado"
+        )));
     }
     let mut kb = Keyboard::new(transport);
     for (p, data) in &pages {
