@@ -70,4 +70,4 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 - [ ] F.4 luz por tecla e modo jogo (teclado à mão)
 - [ ] F.5 macros do teclado, mídia e função, camada Fn
 - [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
-- [ ] F.7 rodada de qualidade do layout (margens e alinhamento)
+- [x] F.7 rodada de qualidade do layout: `node app/scripts/layout/shots.mjs` (capturas e medição)

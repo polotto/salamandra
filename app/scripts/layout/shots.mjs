@@ -48,7 +48,7 @@ const measure = () => {
     if (!(e.tagName === "INPUT" && getComputedStyle(e).textOverflow === "ellipsis") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "auto" && getComputedStyle(e).overflowX !== "scroll")
       hOverflow.push({ el: desc(e), scrollWidth: e.scrollWidth, clientWidth: e.clientWidth });
     const r = e.getBoundingClientRect();
-    if (r.right > vw + 1 || r.left < -1 || r.bottom > vh + 1 && !e.closest("main, .content, .body, [style*=overflow]") && getComputedStyle(e).position === "fixed")
+    if (r.right > vw + 1 || r.left < -1 || (r.bottom > vh + 1 && !e.closest("main, .content, .body, [style*=overflow]") && getComputedStyle(e).position === "fixed"))
       if (!all.some((p) => p !== e && p.contains(e) && ["auto", "scroll"].includes(getComputedStyle(p).overflowX)))
         outside.push({ el: desc(e), rect: [r.left, r.top, r.right, r.bottom].map(Math.round) });
   }
@@ -133,3 +133,4 @@ for (const r of report) {
   for (const x of r.errors) console.log(`  erro de página: ${x}`);
 }
 console.log(`\nTotal de achados: ${issues} (detalhes em ${OUT}/report.json)`);
+process.exit(issues > 0 ? 1 : 0);

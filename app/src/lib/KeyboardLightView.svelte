@@ -200,11 +200,6 @@
     gap: 6px;
     width: 100%;
   }
-  :global(.bar button.primary:disabled) {
-    opacity: 1;
-    background: var(--border, #d8d8dc);
-    color: var(--muted, #55555c);
-  }
   .slider input {
     width: 100%;
     margin: 0;
