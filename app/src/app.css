@@ -303,3 +303,23 @@ a {
   color: inherit;
   text-decoration: underline;
 }
+
+.ptabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border, #3a3a3a);
+}
+.ptabs button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+}
+.ptabs button.on {
+  border-bottom-color: var(--accent, #4c8dff);
+  font-weight: 600;
+}
