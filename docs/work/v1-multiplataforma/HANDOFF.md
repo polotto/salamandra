@@ -94,7 +94,7 @@ com Svelte 5 (app).
 - Feito: luz (22 padrões com nome, velocidade, brilho e cor), troca de tecla por tecla
   (`k500 keys`, `remap`, `restore-keys`), aba Teclas no app. Remapeamento confirmado no teclado real,
   em tecla direta e indireta, sem religar. Detalhes em `docs/work/teclado-k500/RE-FINDINGS.md`.
-- Mídia por tecla (tipo 04) implementada e testada com fakes; play e mute confirmados ao vivo (11/12/2026); faltam os outros 8 usos.
+- Mídia por tecla (tipo 04) implementada e testada com fakes; play e mute confirmados ao vivo (11/12/2026); anterior e próxima confirmados no Mac; os outros 6 sem efeito no macOS, pendentes de teste no Windows e Linux.
 - Macros do teclado: formato decodificado e confirmado ao vivo (`h i` digitou `hi`; modo `04` repete enquanto a tecla está apertada, `02` liga e desliga). CLI e tela Macros no app prontas (testadas com fakes e no layout); a tela foi usada no teclado real (11/12/2026) e funcionou; as macros 9 a 32 vêm de fábrica com uma tecla e a lista mostra o resumo. Esperas `00 04` de fábrica ficam sem edição.
 - Barra lateral agrupada por dispositivo (mouse, teclado, computador), esconde dispositivo
   desconectado. Perfis do mouse viraram abas no topo da página (PR 51).
