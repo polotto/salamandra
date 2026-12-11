@@ -241,6 +241,7 @@ Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste a
 
 
 ### Luz por tecla: teste ao vivo sem efeito (11/12/2026)
+**Superado:** os testes desta seção usaram o padrão 21, que não é o modo jogo; os dados funcionam com Fn + 1 a 5 (seção "Modo jogo: dados funcionam", abaixo).
 - Gravei `cmd 9` nas páginas `0xBC` e `0xC0` (buffer de `0x762` bytes, 5 grupos de `0x17A`, planos de `0x7E`, LEDs 0 a `0x7D`; o oficial aceita até `0x83`, que invadiria o plano seguinte, então o teste cobriu quase todas as teclas)
   com `0xFF` em todos os LEDs (primeiro só o plano R, depois R, G e B), e selecionei o padrão 21 (jogo) pelo byte 13 do perfil,
   inclusive regravando o perfil. O teclado ficou **todo apagado**: o padrão 21 é aceito, mas os dados gravados não acenderam nada.
@@ -256,6 +257,7 @@ Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste a
 - Estado final: byte 12 = 0, padrão 1, byte 15 = 1, páginas do modo jogo zeradas.
 
 ### Luz por tecla: o que `FUN_00442710` (carrega o estado do perfil) mostra (11/12/2026)
+**Superado:** os testes desta seção usaram o padrão 21, que não é o modo jogo; os dados funcionam com Fn + 1 a 5 (seção "Modo jogo: dados funcionam", abaixo).
 Nota: `FUN_*` e `DAT_*` são endereços do `KeyboardDrv.exe` do oficial, analisado no Ghidra.
 - O modo atual vem do byte 13 do dump (`DAT_005e1671`). O byte 14 recebe `DefGameGpIndex` (padrão 0) somado a uma base (`DAT_005e166c`,
   valor não resolvido). Hipótese: o byte 14 junta brilho e/ou grupo de cor do modo jogo (de 0 a 4, `GaoshouGroupNum=5`); não está demonstrado.
@@ -264,3 +266,19 @@ Nota: `FUN_*` e `DAT_*` são endereços do `KeyboardDrv.exe` do oficial, analisa
   padrão `DAT_005e1664`. Teclas sem entrada ficam em zero no buffer.
 - Não achei nenhum passo extra de ativação. Hipóteses restantes: conteúdo exato do buffer ou um comando de leitura/ativação
   desconhecido. Sem o teclado reagir, não há como validar por tentativa; o caminho é capturar o tráfego USB do oficial no Windows.
+
+### Modo jogo: dados funcionam, só aparecem com Fn + 1 a 5 (manual + teste ao vivo, 11/12/2026)
+- Fonte: manual do K500-B94 (PDF do fabricante, seção 6). Fn + 1 a 5 entram nos modos de jogo 1 a 5 (FPS, CF, COD, LOL, QQ), cada um
+  acendendo um conjunto fixo de teclas. Personalizar no teclado: Fn + `,` grava; depois apertar a tecla várias vezes muda a cor; Fn + `.` salva.
+  Os modos de jogo são, portanto, um recurso do firmware, **não** o padrão 21 do perfil (que eu usava nos testes anteriores, sem efeito).
+- Teste ao vivo: `cmd 9` com `06 09 page 00 40 00 00 00` + 1024 bytes em `0xBC` e `0xC0` (buffer de `0x762` bytes, 5 grupos de `0x17A`, planos R, G, B
+  de `0x7E` bytes por grupo, um byte por LED) **funciona**: Fn + 1, 2, 3 e 5 mostraram branco com tudo em `0xFF`, e vermelho, verde,
+  azul, branco e amarelo quando o grupo 1 tinha só o plano R, o 2 só G, o 3 só B, o 4 R+G+B e o 5 R+G. A ordem dos planos é R, G, B.
+  Grupo i = Fn + (i+1), exceto Fn + 4, que continuou apagado (também com as páginas inteiras em `0xFF`, quando piscou branco e apagou).
+- Não usei flag no byte 12 nem padrão 21 nesses testes finais: bastou gravar os dados e apertar Fn + 1 a 5.
+- Efeito colateral: o conteúdo de fábrica dos 5 modos não é legível e foi sobrescrito. Restaura com Fn + Esc por 5 segundos (manual, item 8).
+- Fn + F1 a F12 são as 12 mídias, na ordem das extras 180 a 191 (player, vol-, vol+, mudo, anterior, próxima, play, parar, e-mail, página
+  inicial, meu computador, calculadora). Por isso o teste das extras 60 a 81 não as tocou. Fn + Win trava a tecla Win (extra 60) e
+  Fn + Esc por 5 s restaura o padrão de fábrica (extra 61). Fn + PrtSc liga/desliga a luz; Fn + Alt direito troca o padrão; Fn + setas
+  mudam brilho e velocidade; Fn + Ctrl direito troca a cor.
+- Falta: tabela tecla -> número do LED (`Cfg.ini`, último campo de cada `K<n>`), o motivo de Fn + 4 e ler o estado de fábrica.
