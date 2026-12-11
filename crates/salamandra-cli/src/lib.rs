@@ -402,17 +402,11 @@ pub fn run(args: &[String]) -> Result<String, Error> {
             ["macros"] => {
                 let mut kb =
                     salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
-                let mut out = String::new();
+                let mut pages = Vec::new();
                 for page in salamandra_driver_k500::page::MACROS {
-                    let data = kb.read_macro_page(page)?;
-                    let used = data.iter().filter(|b| **b != 0).count();
-                    say!(out, "página {page:02X}: {used} bytes não nulos");
-                    for (i, row) in data.chunks(32).enumerate().filter(|(_, r)| r.iter().any(|b| *b != 0)) {
-                        let hex: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
-                        say!(out, "  {:04x}  {}", i * 32, hex.join(" "));
-                    }
+                    pages.push(kb.read_macro_page(page)?);
                 }
-                Ok(out)
+                Ok(format_macros(&pages))
             }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
             ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
@@ -738,6 +732,48 @@ pub fn k500_dump<T: Transport>(transport: T, dir: &str) -> Result<String, Error>
     Ok(out)
 }
 
+/// Lista os 32 buffers: macro decodificada, ou os bytes quando o formato não é suportado.
+pub fn format_macros(pages: &[Vec<u8>]) -> String {
+    use salamandra_driver_k500::macros::{decode, BUFFER_LEN};
+    let mut out = String::new();
+    for (n, buf) in pages.iter().flat_map(|p| p.chunks(BUFFER_LEN)).enumerate() {
+        if buf.iter().all(|b| *b == 0) {
+            continue;
+        }
+        match decode(buf) {
+            Ok(m) => {
+                let steps: Vec<String> = m
+                    .events
+                    .iter()
+                    .map(|e| {
+                        let name = salamandra_driver_k500::keys::usage_name(e.key)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| format!("0x{:02x}", e.key));
+                        format!("{}{name}({}ms)", if e.down { '+' } else { '-' }, e.delay_ms)
+                    })
+                    .collect();
+                say!(
+                    out,
+                    "macro {:2}: repetir {}  {}",
+                    n + 1,
+                    m.repeat,
+                    steps.join(" ")
+                );
+            }
+            Err(_) => {
+                let hex: Vec<String> = buf.iter().take(24).map(|b| format!("{b:02x}")).collect();
+                say!(
+                    out,
+                    "macro {:2}: formato não suportado: {} ...",
+                    n + 1,
+                    hex.join(" ")
+                );
+            }
+        }
+    }
+    out
+}
+
 /// Passos de macro: `a` (apertar e soltar), `+a`, `-a`, `wait=MS` (espera do passo anterior).
 fn parse_macro_steps(steps: &[&str]) -> Result<Vec<salamandra_driver_k500::macros::Event>, Error> {
     use salamandra_driver_k500::{keys, macros::Event};
@@ -827,9 +863,23 @@ pub fn k500_macro_key<T: Transport>(
     let mut kb = Keyboard::new(transport);
     let before = kb.update_keys(|m| keys::with_macro(m, index, buffer, mode))?;
     let old = keys::describe(keys::resolve(&before, index)?);
+    let undo = if k500_remap_accepts(&old) {
+        format!("k500 remap {index} {old}")
+    } else {
+        "k500 restore-keys <pasta do dump>".to_string()
+    };
     Ok(format!(
-        "tecla {index}: {old} -> macro:{n} (conferido). Para voltar: k500 remap {index} {old}\n"
+        "tecla {index}: {old} -> macro:{n} (conferido). Para voltar: {undo}\n"
     ))
+}
+
+/// `true` se o `remap` aceita esse nome (tecla ou `media:nome`).
+fn k500_remap_accepts(name: &str) -> bool {
+    use salamandra_driver_k500::keys;
+    match name.strip_prefix("media:") {
+        Some(media) => keys::parse_media(media).is_some(),
+        None => keys::parse_usage(name).is_ok(),
+    }
 }
 
 /// `k500 restore-macros <pasta>`: grava de volta as páginas de macro salvas por `k500 dump`.
@@ -1507,6 +1557,31 @@ mod k500_tests {
         let text = k500_remap(Shared(kb3.clone()), "1", "b").unwrap();
         assert!(text.contains("macro:9"), "{text}");
         assert_eq!(&kb3.borrow().matrix[4..8], &[0, 0, 0, 0x05]);
+    }
+
+    #[test]
+    fn macros_listing_decodes_buffers_and_flags_unknown_formats() {
+        let mut page = vec![0u8; 1024];
+        page[..6].copy_from_slice(&[0, 1, 10, 0x0B, 0x8A, 0x0B]);
+        page[0x80..0x88].copy_from_slice(&[0, 0x20, 2, 0x20, 0, 4, 0, 0x64]);
+        let text = format_macros(&[page]);
+        assert!(
+            text.contains("macro  1: repetir 1  +h(10ms) -h(10ms)"),
+            "{text}"
+        );
+        assert!(text.contains("macro  2: formato não suportado"), "{text}");
+    }
+
+    #[test]
+    fn macro_key_undo_hint_only_when_remap_accepts_it() {
+        let (t, kb) = shared();
+        let text = k500_macro_key(t, "4", "1", "count").unwrap();
+        assert!(
+            text.contains("Para voltar: k500 remap 4 media:volume-down"),
+            "{text}"
+        );
+        let text = k500_macro_key(Shared(kb.clone()), "4", "2", "count").unwrap();
+        assert!(text.contains("restore-keys"), "{text}");
     }
 
     #[test]
