@@ -248,3 +248,9 @@ Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste a
   batem com o que gravei. Não achei o passo que falta. Suspeitas: um comando de ativação ou de leitura (`0x88`/`0x89`) antes,
   o código de hardware do efeito (coluna 2 de `LedOpt`, 0 no padrão 21) ou a seleção do grupo (`tc_game_mode1` a `5`).
 - Estado final: padrão 1 e páginas do modo jogo zeradas (o conteúdo de fábrica delas não é legível).
+- **Segunda rodada (11/12/2026), com a pista de `FUN_0040d260`:** o oficial grava, no começo do bloco de luz (dump: bytes 12, 13 e 14),
+  `1` se o padrão atual for o de jogo (`GaoshouIndex`, padrão 13 no código; `RGBOFFIndex`, padrão 21), depois o índice do padrão (byte 13, confirmado) e o brilho com uma base. O byte 15 não tem função conhecida (testei 0 e 1 sem diferença).
+  Com o byte 12 em `1` e dados `0xFF` em todos os LEDs, o teclado apagou (padrão 13 ou 21, byte 15 em 0 ou 1). Com o byte 12 em `0`
+  e padrão 13, a luz mostrou o efeito "wave" normal. Ou seja, o byte 12 muda o comportamento (modo jogo ligado), mas os dados
+  gravados em `0xBC`/`0xC0` não aparecem. Ainda falta: seleção do grupo de cor (`DefGameGpIndex`, `GameGpMask`) e o estado de `0xB8`.
+- Estado final: byte 12 = 0, padrão 1, byte 15 = 1, páginas do modo jogo zeradas.
