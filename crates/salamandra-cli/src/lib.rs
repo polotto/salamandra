@@ -491,7 +491,9 @@ pub fn k500_remap<T: Transport>(transport: T, index: &str, key: &str) -> Result<
             "k500 remap {index} {}",
             keys::usage_name(u).unwrap_or(&old_name)
         ),
-        keys::Entry::Media(_) => format!("k500 remap {index} {old_name}"),
+        keys::Entry::Media(u) if keys::media_name(u).is_some() => {
+            format!("k500 remap {index} {old_name}")
+        }
         _ => "k500 restore-keys <pasta do dump>".to_string(),
     };
     Ok(format!(
