@@ -19,7 +19,14 @@
     app.connect().then(() => app.refreshKeyboard()).then(() => app.chooseStartPage());
     // Quem liga um segundo mouse com o app aberto vê o seletor ao voltar para a janela.
     const refreshMice = () => {
-      api.connectedMice().then((m) => (app.mice = m)).catch(() => {});
+      // Mouse ligado depois da abertura: conecta e mostra o grupo dele.
+      api
+        .connectedMice()
+        .then(async (m) => {
+          app.mice = m;
+          if (!app.connected && m.length > 0 && !app.busy) await app.connect();
+        })
+        .catch(() => {});
       app.refreshKeyboard();
     };
     window.addEventListener("focus", refreshMice);

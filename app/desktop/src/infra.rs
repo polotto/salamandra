@@ -50,7 +50,13 @@ impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
     }
 
     fn connected(&self) -> bool {
-        salamandra_hid::k500_interfaces().is_ok_and(|lines| !lines.is_empty())
+        match salamandra_hid::k500_interfaces() {
+            Ok(lines) => !lines.is_empty(),
+            Err(e) => {
+                eprintln!("k500: não deu para listar as interfaces USB: {e}");
+                false
+            }
+        }
     }
 
     fn read_keys(&self) -> Result<Vec<u8>, Error> {
