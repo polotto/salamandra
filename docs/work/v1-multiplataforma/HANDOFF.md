@@ -95,6 +95,7 @@ com Svelte 5 (app).
   (`k500 keys`, `remap`, `restore-keys`), aba Teclas no app. Remapeamento confirmado no teclado real,
   em tecla direta e indireta, sem religar. Detalhes em `docs/work/teclado-k500/RE-FINDINGS.md`.
 - Mídia por tecla (tipo 04) implementada e testada com fakes; play e mute confirmados ao vivo (11/12/2026); faltam os outros 8 usos.
+- Macros do teclado: formato decodificado e confirmado ao vivo (`h i` digitou `hi`), CLI pronta; falta a tela no app e testar os modos `held`/`press` e esperas longas. Detalhes no RE-FINDINGS.
 - Barra lateral agrupada por dispositivo (mouse, teclado, computador), esconde dispositivo
   desconectado. Perfis do mouse viraram abas no topo da página (PR 51).
 - Pendente, precisa do teclado à mão: luz por tecla e modo jogo (sem comando de leitura, falta a

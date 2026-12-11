@@ -26,7 +26,11 @@ uso: salamandra <comando>
   k500 keys                            lista a função de cada tecla da matriz (só leitura)
   k500 remap <índice> <tecla>          GRAVA uma tecla da matriz (ex.: remap 1 f5 ou remap 1 media:play; tecla comum, modificador ou mídia)
   k500 restore-keys <pasta>            GRAVA de volta a matriz salva por k500 dump
-  k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
+  k500 macros                          mostra os 32 buffers de macro em bytes (só leitura)
+  k500 macro-set <1-32> [--repeat N] <passos...>   GRAVA uma macro (passo: a = apertar e soltar, +a = apertar, -a = soltar, wait=MS = esperar depois do passo anterior)
+  k500 macro-key <índice> <1-32> [count|held|press]   GRAVA numa tecla o disparo da macro (repetir N vezes, até soltar, até apertar outra tecla)
+  k500 restore-macros <pasta>          GRAVA de volta as páginas de macro salvas por k500 dump
+  k500 dump <pasta>                    salva as páginas brutas (perfil, teclas e macros) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
   show [perfil]                        mostra a configuração (todos os perfis sem argumento)
   profile <1-5>                        troca o perfil ativo
@@ -395,6 +399,21 @@ pub fn run(args: &[String]) -> Result<String, Error> {
                     lines.join("\n") + "\n"
                 })
             }
+            ["macros"] => {
+                let mut kb =
+                    salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+                let mut out = String::new();
+                for page in salamandra_driver_k500::page::MACROS {
+                    let data = kb.read_macro_page(page)?;
+                    let used = data.iter().filter(|b| **b != 0).count();
+                    say!(out, "página {page:02X}: {used} bytes não nulos");
+                    for (i, row) in data.chunks(32).enumerate().filter(|(_, r)| r.iter().any(|b| *b != 0)) {
+                        let hex: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
+                        say!(out, "  {:04x}  {}", i * 32, hex.join(" "));
+                    }
+                }
+                Ok(out)
+            }
             ["probe"] => Ok(salamandra_hid::k500_probe()?.join("\n") + "\n"),
             ["watch"] | ["watch", _] => Err(invalid("k500 watch só funciona no terminal")),
             ["led", rest @ ..] => k500_led(salamandra_hid::K500Transport::open()?, rest),
@@ -429,6 +448,18 @@ pub fn run(args: &[String]) -> Result<String, Error> {
             ["keys"] => k500_keys(salamandra_hid::K500Transport::open()?),
             ["remap", index, key] => {
                 k500_remap(salamandra_hid::K500Transport::open()?, index, key)
+            }
+            ["macro-set", n, rest @ ..] => {
+                k500_macro_set(salamandra_hid::K500Transport::open()?, n, rest)
+            }
+            ["macro-key", index, n] => {
+                k500_macro_key(salamandra_hid::K500Transport::open()?, index, n, "count")
+            }
+            ["macro-key", index, n, mode] => {
+                k500_macro_key(salamandra_hid::K500Transport::open()?, index, n, mode)
+            }
+            ["restore-macros", dir] => {
+                k500_restore_macros(salamandra_hid::K500Transport::open()?, dir)
             }
             ["restore-keys", dir] => {
                 k500_restore_keys(salamandra_hid::K500Transport::open()?, dir)
@@ -680,9 +711,17 @@ pub fn k500_dump<T: Transport>(transport: T, dir: &str) -> Result<String, Error>
     let keys = kb.read_keys(page::KEYS)?;
     std::fs::create_dir_all(dir).map_err(|e| Error::Io(e.to_string()))?;
     let mut out = String::new();
-    let files = [("profile-b6.bin", &profile), ("keys-d4.bin", &keys)];
+    let mut macro_pages = Vec::new();
+    for page in page::MACROS {
+        macro_pages.push((format!("macros-{page:02x}.bin"), kb.read_macro_page(page)?));
+    }
+    let mut files = vec![
+        ("profile-b6.bin".to_string(), profile),
+        ("keys-d4.bin".to_string(), keys),
+    ];
+    files.extend(macro_pages);
     // Nunca apaga um dump anterior: o uso é comparar antes e depois.
-    for (name, _) in files {
+    for (name, _) in &files {
         let path = std::path::Path::new(dir).join(name);
         if path.exists() {
             return Err(invalid(format!(
@@ -691,12 +730,123 @@ pub fn k500_dump<T: Transport>(transport: T, dir: &str) -> Result<String, Error>
             )));
         }
     }
-    for (name, bytes) in files {
+    for (name, bytes) in &files {
         let path = std::path::Path::new(dir).join(name);
         std::fs::write(&path, bytes).map_err(|e| Error::Io(e.to_string()))?;
         say!(out, "{}: {} bytes", path.display(), bytes.len());
     }
     Ok(out)
+}
+
+/// Passos de macro: `a` (apertar e soltar), `+a`, `-a`, `wait=MS` (espera do passo anterior).
+fn parse_macro_steps(steps: &[&str]) -> Result<Vec<salamandra_driver_k500::macros::Event>, Error> {
+    use salamandra_driver_k500::{keys, macros::Event};
+    const DEFAULT_WAIT: u32 = 10;
+    let mut events: Vec<Event> = Vec::new();
+    for step in steps {
+        if let Some(ms) = step.strip_prefix("wait=") {
+            let ms: u32 = ms
+                .parse()
+                .map_err(|_| invalid("espera inválida (wait=MS)"))?;
+            events
+                .last_mut()
+                .ok_or_else(|| invalid("wait= vem depois de um passo"))?
+                .delay_ms = ms;
+            continue;
+        }
+        let (down, up, name) = match (step.strip_prefix('+'), step.strip_prefix('-')) {
+            (Some(name), _) => (true, false, name),
+            (_, Some(name)) => (false, true, name),
+            _ => (true, true, *step),
+        };
+        let key = keys::parse_usage(name)?;
+        let ev = |down| Event {
+            key,
+            down,
+            delay_ms: DEFAULT_WAIT,
+        };
+        if down {
+            events.push(ev(true));
+        }
+        if up {
+            events.push(ev(false));
+        }
+    }
+    Ok(events)
+}
+
+/// `k500 macro-set <1-32> [--repeat N] <passos...>`: grava a macro no buffer.
+pub fn k500_macro_set<T: Transport>(transport: T, n: &str, args: &[&str]) -> Result<String, Error> {
+    use salamandra_driver_k500::{macros::Macro, Keyboard};
+    let buffer = macro_number(n)?;
+    let (repeat, steps) = match args {
+        ["--repeat", count, rest @ ..] => (
+            count
+                .parse::<u16>()
+                .map_err(|_| invalid("--repeat precisa de um número"))?,
+            rest,
+        ),
+        rest => (1, rest),
+    };
+    if steps.is_empty() {
+        return Err(invalid("faltam os passos da macro (ex.: ctrl+c ou a b c)"));
+    }
+    let events = parse_macro_steps(steps)?;
+    let count = events.len();
+    let mut kb = Keyboard::new(transport);
+    kb.set_macro(buffer, &Macro { repeat, events })?;
+    Ok(format!(
+        "macro {n}: {count} eventos gravados e conferidos. Para voltar: k500 restore-macros <pasta do dump>\n"
+    ))
+}
+
+fn macro_number(n: &str) -> Result<usize, Error> {
+    let n: usize = n.parse().map_err(|_| invalid("número de macro inválido"))?;
+    if !(1..=salamandra_driver_k500::macros::BUFFER_COUNT).contains(&n) {
+        return Err(invalid("macro de 1 a 32"));
+    }
+    Ok(n - 1)
+}
+
+/// `k500 macro-key <índice> <1-32> [count|held|press]`: a tecla passa a disparar a macro.
+pub fn k500_macro_key<T: Transport>(
+    transport: T,
+    index: &str,
+    n: &str,
+    mode: &str,
+) -> Result<String, Error> {
+    use salamandra_driver_k500::{keys, keys::MacroMode, Keyboard};
+    let index: usize = index.parse().map_err(|_| invalid("índice inválido"))?;
+    let buffer = macro_number(n)?;
+    let mode = match mode {
+        "count" => MacroMode::Count,
+        "held" => MacroMode::UntilReleased,
+        "press" => MacroMode::UntilPressed,
+        _ => return Err(invalid("modo: count, held ou press")),
+    };
+    let mut kb = Keyboard::new(transport);
+    let before = kb.update_keys(|m| keys::with_macro(m, index, buffer, mode))?;
+    let old = keys::describe(keys::resolve(&before, index)?);
+    Ok(format!(
+        "tecla {index}: {old} -> macro:{n} (conferido). Para voltar: k500 remap {index} {old}\n"
+    ))
+}
+
+/// `k500 restore-macros <pasta>`: grava de volta as páginas de macro salvas por `k500 dump`.
+pub fn k500_restore_macros<T: Transport>(transport: T, dir: &str) -> Result<String, Error> {
+    use salamandra_driver_k500::{page, Keyboard};
+    let mut pages = Vec::new();
+    for p in page::MACROS {
+        let path = std::path::Path::new(dir).join(format!("macros-{p:02x}.bin"));
+        let data =
+            std::fs::read(&path).map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
+        pages.push((p, data));
+    }
+    let mut kb = Keyboard::new(transport);
+    for (p, data) in &pages {
+        kb.restore_macro_page(*p, data)?;
+    }
+    Ok("macros restauradas e conferidas\n".to_string())
 }
 
 /// Dispositivos conectados, de todos os drivers compilados.
@@ -1215,6 +1365,7 @@ mod k500_tests {
     /// Teclado de mentira que guarda a matriz: lê, grava e responde como o oficial espera.
     struct KeyFake {
         matrix: Vec<u8>,
+        macros: std::collections::HashMap<u8, Vec<u8>>,
         pending: Vec<u8>,
         writes: usize,
     }
@@ -1228,6 +1379,10 @@ mod k500_tests {
             matrix[4 * 4..4 * 4 + 4].copy_from_slice(&[4, 0, 0, 0xEA]); // tecla 4 é mídia
             Self {
                 matrix,
+                macros: [0xDCu8, 0xE0, 0xE4, 0xE8]
+                    .into_iter()
+                    .map(|p| (p, vec![p | 1; 1024]))
+                    .collect(),
                 pending: vec![],
                 writes: 0,
             }
@@ -1238,12 +1393,23 @@ mod k500_tests {
         fn set_feature(&mut self, report: &[u8]) -> Result<(), Error> {
             match (report[0], report[1]) {
                 (5, 0x81) => self.pending = [&[5u8][..], &[2, 0, 0, 0, 0, 28]].concat(),
+                (5, 0x83) => {
+                    let mut r = vec![0u8; 0x408];
+                    r[0] = 6;
+                    r[1] = 0x83;
+                    self.pending = r;
+                }
                 (5, 0x84) => {
                     let mut r = vec![0u8; 0x408];
                     r[0] = 6;
                     r[1] = 0x84;
-                    r[8..8 + 1024].copy_from_slice(&self.matrix);
+                    let data = self.macros.get(&report[2]).unwrap_or(&self.matrix);
+                    r[8..8 + 1024].copy_from_slice(data);
                     self.pending = r;
+                }
+                (6, 0x05) => {
+                    self.writes += 1;
+                    self.macros.insert(report[2], report[8..8 + 1024].to_vec());
                 }
                 (6, 0x04) => {
                     self.writes += 1;
@@ -1309,6 +1475,84 @@ mod k500_tests {
             text.contains("Para voltar: k500 remap 1 media:play"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn macro_set_writes_one_buffer_and_macro_key_points_a_key_at_it() {
+        let (t, kb) = shared();
+        let text = k500_macro_set(t, "9", &["--repeat", "2", "ctrl+a"]).unwrap_err();
+        assert!(
+            text.to_string().contains("tecla"),
+            "ctrl+a não é um nome: {text}"
+        );
+        let (t, kb2) = shared();
+        let text = k500_macro_set(
+            t,
+            "9",
+            &["--repeat", "2", "+lctrl", "a", "wait=300", "-lctrl"],
+        )
+        .unwrap();
+        assert!(
+            text.contains("4 eventos") || text.contains("5 eventos"),
+            "{text}"
+        );
+        let page = &kb2.borrow().macros[&0xE0];
+        assert_eq!(&page[..4], &[0, 2, 10, 0xE0]);
+        assert_eq!(kb2.borrow().writes, 1);
+        let (t, kb3) = shared();
+        let text = k500_macro_key(t, "1", "9", "held").unwrap();
+        assert!(text.contains("tecla 1: b -> macro:9"), "{text}");
+        assert_eq!(&kb3.borrow().matrix[4..8], &[0x10, 0, 2, 8]);
+        // Volta com o remap indicado.
+        let text = k500_remap(Shared(kb3.clone()), "1", "b").unwrap();
+        assert!(text.contains("macro:9"), "{text}");
+        assert_eq!(&kb3.borrow().matrix[4..8], &[0, 0, 0, 0x05]);
+    }
+
+    #[test]
+    fn macro_commands_refuse_bad_input_without_writing() {
+        for (n, steps) in [
+            ("0", vec!["a"]),
+            ("33", vec!["a"]),
+            ("x", vec!["a"]),
+            ("1", vec![]),
+            ("1", vec!["banana"]),
+            ("1", vec!["wait=5"]),
+        ] {
+            let (t, kb) = shared();
+            assert!(k500_macro_set(t, n, &steps).is_err(), "{n} {steps:?}");
+            assert_eq!(kb.borrow().writes, 0);
+        }
+        for (i, n, mode) in [
+            ("1", "0", "count"),
+            ("999", "1", "count"),
+            ("1", "1", "x"),
+            ("4", "1", "count"),
+        ] {
+            let (t, kb) = shared();
+            let r = k500_macro_key(t, i, n, mode);
+            // A tecla 4 é mídia e pode virar macro; as outras são entradas inválidas.
+            if i == "4" {
+                assert!(r.is_ok());
+            } else {
+                assert!(r.is_err(), "{i} {n} {mode}");
+                assert_eq!(kb.borrow().writes, 0);
+            }
+        }
+    }
+
+    #[test]
+    fn dump_saves_macro_pages_and_restore_macros_writes_them_back() {
+        let dir = std::env::temp_dir().join(format!("salamandra-macros-{}", std::process::id()));
+        let (t, kb) = shared();
+        k500_dump(t, dir.to_str().unwrap()).unwrap();
+        assert!(dir.join("macros-dc.bin").exists());
+        let saved = kb.borrow().macros[&0xE4].clone();
+        k500_macro_set(Shared(kb.clone()), "17", &["a"]).unwrap();
+        assert_ne!(kb.borrow().macros[&0xE4], saved);
+        k500_restore_macros(Shared(kb.clone()), dir.to_str().unwrap()).unwrap();
+        assert_eq!(kb.borrow().macros[&0xE4], saved);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

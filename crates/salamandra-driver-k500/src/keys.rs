@@ -279,6 +279,10 @@ pub fn describe(entry: Entry) -> String {
             .map(|n| format!("media:{n}"))
             .unwrap_or_else(|| format!("mídia 0x{u:04x}")),
         Entry::Indirect(i) => format!("-> extra {i}"),
+        Entry::Function {
+            kind: MACRO_KIND,
+            value,
+        } => format!("macro:{}", (value & 0xFF) + 1),
         Entry::Function { kind, value } => format!("função {kind:02x}:{value:06x}"),
     }
 }
@@ -290,12 +294,9 @@ pub fn describe(entry: Entry) -> String {
 pub fn with_key(matrix: &[u8], index: usize, usage: u8) -> Result<Vec<u8>, Error> {
     check_matrix_block(matrix)?;
     let current = resolve(matrix, index)?;
-    if !matches!(
-        current,
-        Entry::Key(_) | Entry::Modifier(_) | Entry::Media(_)
-    ) {
+    if !swappable(current) {
         return Err(Error::Invalid(format!(
-            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores e mídia",
+            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores, mídia e macros",
             describe(current)
         )));
     }
@@ -315,6 +316,75 @@ pub fn with_key(matrix: &[u8], index: usize, usage: u8) -> Result<Vec<u8>, Error
     Ok(out)
 }
 
+/// Tipo de entrada que o Salamandra sabe trocar: tecla, modificador, mídia ou macro.
+fn swappable(entry: Entry) -> bool {
+    matches!(
+        entry,
+        Entry::Key(_)
+            | Entry::Modifier(_)
+            | Entry::Media(_)
+            | Entry::Function {
+                kind: MACRO_KIND,
+                ..
+            }
+    )
+}
+
+/// Tipo da entrada que dispara uma macro (`FUN_0040c2c0`: `0x10`, modo, buffer).
+pub const MACRO_KIND: u8 = 0x10;
+
+/// Como a macro repete (textos do oficial: `tc_macro_loop1` a `3`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MacroMode {
+    /// Repete o número de vezes gravado no buffer.
+    Count,
+    /// Repete até soltar a tecla.
+    UntilReleased,
+    /// Repete até apertar qualquer tecla.
+    UntilPressed,
+}
+
+impl MacroMode {
+    fn byte(self) -> u8 {
+        match self {
+            MacroMode::Count => 1,
+            MacroMode::UntilReleased => 2,
+            MacroMode::UntilPressed => 4,
+        }
+    }
+}
+
+/// Cópia da matriz com a tecla `index` disparando o buffer de macro `buffer` (0 a 31).
+/// Mesmas proteções de `with_key`. A macro em si vai por `Keyboard::set_macro`.
+pub fn with_macro(
+    matrix: &[u8],
+    index: usize,
+    buffer: usize,
+    mode: MacroMode,
+) -> Result<Vec<u8>, Error> {
+    check_matrix_block(matrix)?;
+    if buffer >= crate::macros::BUFFER_COUNT {
+        return Err(Error::Invalid(format!(
+            "buffer de macro {buffer} fora de 0 a {}",
+            crate::macros::BUFFER_COUNT - 1
+        )));
+    }
+    let current = resolve(matrix, index)?;
+    if !swappable(current) {
+        return Err(Error::Invalid(format!(
+            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores, mídia e macros",
+            describe(current)
+        )));
+    }
+    let slot = match entry(matrix, index)? {
+        Entry::Indirect(extra) => KEY_SLOTS + extra as usize,
+        _ => index,
+    };
+    let mut out = matrix.to_vec();
+    out[slot * 4..slot * 4 + 4].copy_from_slice(&[MACRO_KIND, 0, mode.byte(), buffer as u8]);
+    Ok(out)
+}
+
 /// Cópia da matriz com a tecla `index` trocada por uma tecla de mídia (`usage` da tabela
 /// `MEDIA`). Mesmas proteções de `with_key`: só troca tecla comum, modificador ou mídia.
 pub fn with_media(matrix: &[u8], index: usize, usage: u16) -> Result<Vec<u8>, Error> {
@@ -323,12 +393,9 @@ pub fn with_media(matrix: &[u8], index: usize, usage: u16) -> Result<Vec<u8>, Er
         return Err(Error::Invalid(format!("mídia 0x{usage:04x} não permitida")));
     }
     let current = resolve(matrix, index)?;
-    if !matches!(
-        current,
-        Entry::Key(_) | Entry::Modifier(_) | Entry::Media(_)
-    ) {
+    if !swappable(current) {
         return Err(Error::Invalid(format!(
-            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores e mídia",
+            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores, mídia e macros",
             describe(current)
         )));
     }
@@ -376,6 +443,33 @@ mod tests {
             Entry::Function { kind: 0x0E, .. }
         ));
         assert!(resolve(&m, KEY_SLOTS).is_err());
+    }
+
+    #[test]
+    fn with_macro_points_a_key_at_a_buffer_and_can_be_swapped_back() {
+        let m = real();
+        let out = with_macro(&m, 1, 4, MacroMode::UntilReleased).unwrap();
+        assert_eq!(&out[4..8], &[0x10, 0, 2, 4]);
+        assert_eq!(describe(resolve(&out, 1).unwrap()), "macro:5");
+        assert_eq!(
+            &with_macro(&m, 1, 0, MacroMode::Count).unwrap()[4..8],
+            &[0x10, 0, 1, 0]
+        );
+        assert_eq!(
+            &with_macro(&m, 1, 31, MacroMode::UntilPressed).unwrap()[4..8],
+            &[0x10, 0, 4, 31]
+        );
+        // Volta para tecla comum e para mídia.
+        assert_eq!(&with_key(&out, 1, 0x35).unwrap()[4..8], &[0, 0, 0, 0x35]);
+        assert_eq!(
+            &with_media(&out, 1, 0x00CD).unwrap()[4..8],
+            &[4, 0, 0, 0xCD]
+        );
+        assert!(with_macro(&m, 1, 32, MacroMode::Count).is_err());
+        assert!(
+            with_macro(&m, 6, 0, MacroMode::Count).is_err(),
+            "função do teclado"
+        );
     }
 
     #[test]
