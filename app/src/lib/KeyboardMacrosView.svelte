@@ -30,6 +30,9 @@
   const choices = $derived(keys?.choices.filter((c) => !c.media) ?? []);
   const assignable = $derived(keys?.keys.filter((k) => k.editable) ?? []);
   const nameOf = (usage: number) => choices.find((c) => c.usage === usage)?.name ?? `0x${usage.toString(16)}`;
+  // Resumo das teclas apertadas (as macros 9 a 32 já vêm de fábrica com uma tecla cada).
+  const summary = (s: MacroSlot) =>
+    s.supported ? s.names.filter((_, i) => s.steps[i].down).join(" ") : t("formato desconhecido");
   const label = (s: MacroSlot) => (s.supported ? (s.steps.length ? String(s.steps.length) : "") : "!");
 
   function load(s: MacroSlot | undefined) {
@@ -129,9 +132,9 @@
   <div class="layout">
     <aside class="list" aria-label={t("Macros do teclado")}>
       {#each slots as s}
-        <button class="macro" class:selected={selected === s.slot} disabled={busy} onclick={() => choose(s.slot)}>
+        <button class="macro" class:selected={selected === s.slot} disabled={busy} title={summary(s)} onclick={() => choose(s.slot)}>
           <span class="n">{s.slot}</span>
-          <span class="label">{t("Macro")} {s.slot}</span>
+          <span class="label">{t("Macro")} {s.slot}{#if s.supported && s.steps.length} <span class="sum">{summary(s)}</span>{/if}</span>
           <span class="count">{label(s)}</span>
         </button>
       {/each}
@@ -246,6 +249,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .sum {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 4px;
   }
   .n,
   .count {

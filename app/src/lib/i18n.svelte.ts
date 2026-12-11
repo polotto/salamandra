@@ -262,6 +262,7 @@ const en: Record<string, string> = {
   "Trocar tecla": "Change key",
   "Esta tecla não pode ser trocada aqui (luz, função ou Fn).": "This key cannot be changed here (light, function or Fn).",
   "mídia": "media",
+  "formato desconhecido": "unknown format",
   "Tecla ligada à macro e conferida no teclado.": "Key assigned to the macro and verified on the keyboard.",
   "Macro gravada e conferida no teclado.": "Macro saved and verified on the keyboard.",
   "Grave a macro antes de ligar à tecla.": "Save the macro before assigning it to a key.",
