@@ -94,19 +94,15 @@
       </select>
     {/if}
     {#if showMouse}
-      <div class="section">{app.model?.name ?? t("Mouse")}</div>
-      {#each app.edited as profile, p}
-        <button
-          class="item"
-          class:selected={app.page.kind === "profile" && app.page.index === p}
-          onclick={() => (app.page = { kind: "profile", index: p })}
-        >
-          <span class="dot" style:background={rgb(profile.led.rgb)}></span>
-          {t("Perfil")} {p + 1}
-          {#if app.activeProfile === p}<span class="tag">{t("ativo")}</span>{/if}
-          {#if app.isDirty(p)}<span class="dirty" title={t("Alterações não gravadas")}></span>{/if}
-        </button>
-      {/each}
+      <div class="section">{(app.model?.name ?? t("Mouse")).replace(/^Redragon\s+/i, "")}</div>
+      <button
+        class="item"
+        class:selected={app.page.kind === "profile"}
+        onclick={() => (app.page = { kind: "profile", index: app.page.kind === "profile" ? app.page.index : app.activeProfile ?? 0 })}
+      >
+        {t("Perfis")}
+        {#if app.edited.some((_, p) => app.isDirty(p))}<span class="dirty" title={t("Alterações não gravadas")}></span>{/if}
+      </button>
       <button class="item" class:selected={app.page.kind === "macros"} onclick={() => (app.page = { kind: "macros" })}>
         {t("Macros")}
       </button>
@@ -157,6 +153,16 @@
       </div>
     {:else if app.page.kind === "profile"}
       {@const p = app.page.index}
+      <div class="ptabs" role="tablist">
+        {#each app.edited as profile, i}
+          <button role="tab" aria-selected={i === p} class:on={i === p} onclick={() => (app.page = { kind: "profile", index: i })}>
+            <span class="dot" style:background={rgb(profile.led.rgb)}></span>
+            {t("Perfil")} {i + 1}
+            {#if app.activeProfile === i}<span class="tag">{t("ativo")}</span>{/if}
+            {#if app.isDirty(i)}<span class="dirty" title={t("Alterações não gravadas")}></span>{/if}
+          </button>
+        {/each}
+      </div>
       <header class="page-header">
         <h1>{t("Perfil")} {p + 1}</h1>
         {#if app.activeProfile === p}
