@@ -50,17 +50,22 @@ pub const CMD_READ_KEYS: u8 = 0x84;
 pub const CMD_WRITE_PROFILE: u8 = 0x03;
 /// Grava a matriz de teclas (`FUN_004458e0`).
 pub const CMD_WRITE_KEYS: u8 = 0x04;
+/// Grava uma página de macros (`FUN_00445c00`): `05 page 00 40 00 00 00` + 1024 bytes.
+pub const CMD_WRITE_MACROS: u8 = 0x05;
 
 /// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
 /// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
 pub mod keys;
 pub mod led;
+pub mod macros;
 
 pub mod page {
     pub const PROFILE: u8 = 0xB6;
     pub const RGB_TABLE: u8 = 0xB8;
     pub const GAME: u8 = 0xBC;
     pub const KEYS: u8 = 0xD4;
+    /// Buffers de macro (`FUN_0040d3d0`); a leitura usa o mesmo comando da matriz.
+    pub const MACROS: [u8; 4] = [0xDC, 0xE0, 0xE4, 0xE8];
 }
 
 /// Bloco de perfil: `0x22` dwords (`FUN_00445700`).
@@ -111,6 +116,23 @@ pub fn write_keys_report(page: u8, matrix: &[u8]) -> Result<Vec<u8>, Error> {
     r[2] = page;
     r[4] = 0x40;
     r[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].copy_from_slice(matrix);
+    Ok(r)
+}
+
+/// Grava uma página de macros (8 buffers de 0x80 bytes): igual à matriz, com o comando `05`.
+pub fn write_macros_report(page: u8, data: &[u8]) -> Result<Vec<u8>, Error> {
+    if !page::MACROS.contains(&page) {
+        return Err(Error::Invalid(format!(
+            "página {page:#04X} não é de macro (DC, E0, E4 ou E8)"
+        )));
+    }
+    check_len("página de macros", data, KEY_MATRIX_LEN)?;
+    let mut r = vec![0u8; 1 + DATA_PAYLOAD];
+    r[0] = REPORT_DATA;
+    r[1] = CMD_WRITE_MACROS;
+    r[2] = page;
+    r[4] = 0x40;
+    r[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].copy_from_slice(data);
     Ok(r)
 }
 
@@ -186,6 +208,84 @@ impl<T: Transport> Keyboard<T> {
     pub fn read_keys(&mut self, page: u8) -> Result<Vec<u8>, Error> {
         check_page(page, page::KEYS)?;
         self.read_page(CMD_READ_KEYS, page, KEY_MATRIX_LEN)
+    }
+
+    /// Página de macros de 1024 bytes (só leitura; `page::MACROS`). Experimental: o oficial
+    /// só grava esses buffers, então a leitura pode devolver zeros.
+    pub fn read_macro_page(&mut self, page: u8) -> Result<Vec<u8>, Error> {
+        if !page::MACROS.contains(&page) {
+            return Err(Error::Invalid(format!(
+                "página {page:#04X} não é de macro (DC, E0, E4 ou E8)"
+            )));
+        }
+        self.read_page(CMD_READ_KEYS, page, KEY_MATRIX_LEN)
+    }
+
+    /// Regrava uma página de macros salva antes (`k500 dump`). Recusa página zerada.
+    pub fn restore_macro_page(&mut self, page: u8, data: &[u8]) -> Result<(), Error> {
+        let report = write_macros_report(page, data)?;
+        if data.iter().all(|b| *b == 0) {
+            return Err(Error::Invalid(
+                "página de macros zerada; nada foi gravado".into(),
+            ));
+        }
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        self.transport.set_feature(&report)?;
+        std::thread::sleep(WRITE_DELAY);
+        if self.read_macro_page(page)? != data {
+            return Err(Error::Invalid(
+                "o teclado não ficou como o gravado; tente de novo".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Grava a macro no buffer `buffer` (0 a 31): lê a página (duas leituras iguais, não zerada),
+    /// troca só os 0x80 bytes do buffer, grava a página inteira e confere a releitura.
+    /// Devolve o conteúdo anterior do buffer.
+    pub fn set_macro(
+        &mut self,
+        buffer: usize,
+        new: &macros::Macro,
+    ) -> Result<[u8; macros::BUFFER_LEN], Error> {
+        if buffer >= macros::BUFFER_COUNT {
+            return Err(Error::Invalid(format!(
+                "buffer de macro {buffer} fora de 0 a 31"
+            )));
+        }
+        let encoded = macros::encode(new)?;
+        if !self.is_k500()? {
+            return Err(Error::Invalid("não é um K500-B94; nada foi gravado".into()));
+        }
+        let per_page = KEY_MATRIX_LEN / macros::BUFFER_LEN;
+        let page = page::MACROS[buffer / per_page];
+        let at = (buffer % per_page) * macros::BUFFER_LEN;
+        let before = self.read_macro_page(page)?;
+        if before.iter().all(|b| *b == 0) {
+            return Err(Error::Invalid(
+                "a página de macros veio zerada (leitura incompleta?); nada foi gravado".into(),
+            ));
+        }
+        if self.read_macro_page(page)? != before {
+            return Err(Error::Invalid(
+                "a página de macros mudou entre duas leituras; tente de novo".into(),
+            ));
+        }
+        let mut page_data = before.clone();
+        page_data[at..at + macros::BUFFER_LEN].copy_from_slice(&encoded);
+        self.transport
+            .set_feature(&write_macros_report(page, &page_data)?)?;
+        std::thread::sleep(WRITE_DELAY);
+        if self.read_macro_page(page)? != page_data {
+            return Err(Error::Invalid(
+                "o teclado não ficou como o gravado; restaure com k500 restore-macros <pasta do dump>".into(),
+            ));
+        }
+        let mut old = [0u8; macros::BUFFER_LEN];
+        old.copy_from_slice(&before[at..at + macros::BUFFER_LEN]);
+        Ok(old)
     }
 
     /// Grava o bloco de perfil (136 bytes). Pausa depois, como o oficial (`Sleep`).
@@ -338,6 +438,7 @@ mod tests {
         signature: [u8; 6],
         profile: Vec<u8>,
         keys: Vec<u8>,
+        macros: std::collections::HashMap<u8, Vec<u8>>,
         pending: Vec<u8>,
         sent: Vec<Vec<u8>>,
         echo: Option<u8>,
@@ -350,6 +451,15 @@ mod tests {
                 signature: SIGNATURE,
                 profile: (0..PROFILE_LEN).map(|i| i as u8).collect(),
                 keys: (0..KEY_MATRIX_LEN).map(|i| (i * 3) as u8).collect(),
+                macros: page::MACROS
+                    .iter()
+                    .map(|p| {
+                        (
+                            *p,
+                            (0..KEY_MATRIX_LEN).map(|i| (i % 251) as u8 | 1).collect(),
+                        )
+                    })
+                    .collect(),
                 pending: vec![],
                 sent: vec![],
                 echo: None,
@@ -377,6 +487,8 @@ mod tests {
                     r[2] = report[2];
                     let data = if cmd == CMD_READ_PROFILE {
                         &self.profile
+                    } else if let Some(m) = self.macros.get(&report[2]) {
+                        m
                     } else {
                         &self.keys
                     };
@@ -385,6 +497,12 @@ mod tests {
                 }
                 (REPORT_DATA, CMD_WRITE_KEYS) => {
                     self.keys = report[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].to_vec();
+                }
+                (REPORT_DATA, CMD_WRITE_MACROS) => {
+                    self.macros.insert(
+                        report[2],
+                        report[1 + HEADER_LEN..1 + HEADER_LEN + KEY_MATRIX_LEN].to_vec(),
+                    );
                 }
                 (REPORT_DATA, CMD_WRITE_PROFILE) => {
                     self.profile = report[1 + HEADER_LEN..1 + HEADER_LEN + PROFILE_LEN].to_vec();
@@ -464,6 +582,68 @@ mod tests {
         assert!(k.transport.sent[writes..]
             .iter()
             .all(|r| r[1] != CMD_WRITE_PROFILE));
+    }
+
+    #[test]
+    fn set_macro_changes_one_buffer_and_keeps_the_rest_of_the_page() {
+        let mut k = keyboard();
+        let m = macros::Macro {
+            repeat: 2,
+            events: vec![
+                macros::Event {
+                    key: 4,
+                    down: true,
+                    delay_ms: 10,
+                },
+                macros::Event {
+                    key: 4,
+                    down: false,
+                    delay_ms: 10,
+                },
+            ],
+        };
+        let before = k.transport.macros[&0xE0].clone();
+        let other = k.transport.macros[&0xDC].clone();
+        let old = k.set_macro(9, &m).unwrap(); // buffer 9 = página E0, posição 1
+        assert_eq!(old[..], before[0x80..0x100]);
+        let after = &k.transport.macros[&0xE0];
+        assert_eq!(after[..0x80], before[..0x80]);
+        assert_eq!(after[0x100..], before[0x100..]);
+        assert_eq!(&after[0x80..0x88], &[0, 2, 10, 4, 0x8A, 4, 0, 0]);
+        // Outras páginas ficam como estavam.
+        assert_eq!(k.transport.macros[&0xDC], other);
+        let write = k
+            .transport
+            .sent
+            .iter()
+            .find(|r| r[1] == CMD_WRITE_MACROS)
+            .unwrap();
+        assert_eq!(&write[..8], &[6, 5, 0xE0, 0, 0x40, 0, 0, 0]);
+    }
+
+    #[test]
+    fn set_macro_refuses_bad_input_and_zeroed_pages_without_writing() {
+        let m = macros::Macro {
+            repeat: 1,
+            events: vec![],
+        };
+        let mut k = keyboard();
+        assert!(k.set_macro(32, &m).is_err());
+        k.transport.macros.insert(0xDC, vec![0; KEY_MATRIX_LEN]);
+        assert!(k.set_macro(0, &m).is_err(), "página zerada");
+        let big = macros::Macro {
+            repeat: 1,
+            events: (0..80)
+                .map(|_| macros::Event {
+                    key: 4,
+                    down: true,
+                    delay_ms: 10,
+                })
+                .collect(),
+        };
+        assert!(keyboard().set_macro(0, &big).is_err());
+        assert!(k.transport.sent.iter().all(|r| r[1] != CMD_WRITE_MACROS));
+        assert!(write_macros_report(0xD4, &[0; KEY_MATRIX_LEN]).is_err());
     }
 
     #[test]

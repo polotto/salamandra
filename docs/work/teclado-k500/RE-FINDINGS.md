@@ -209,5 +209,18 @@ Só análise do oficial; nada foi gravado no teclado.
   fazem a tecla escrever `x` na hora, sem reconectar e sem regravar o perfil. `k500 remap` de volta restaura.
   Cuidado ao testar: trocar uma tecla por F5 não mostra efeito num campo de texto e parece "tecla morta";
   teste com uma letra.
-- Falta: macros (páginas `0xDC` a `0xE8`), mídia e funções por tecla, camada Fn.
+### Macros (decodificadas e confirmadas no teclado real, 11/12/2026)
+- 32 buffers de 0x80 bytes, 8 por página (`0xDC`, `0xE0`, `0xE4`, `0xE8`). A leitura usa o comando `0x84` com
+  a página da macro; a gravação usa `06 05 page 00 40 00 00 00` + 1024 bytes (`FUN_00445c00`). Grava-se a
+  página inteira (lê, troca 0x80 bytes, regrava, confere).
+- Buffer (`FUN_0040c9f0`): bytes 0 e 1 = repetições (big-endian, zero vira 1). Depois, eventos de 2 bytes
+  `[estado, tecla]`: bit 7 do estado = soltar; 7 bits baixos = espera (mínimo 3). Espera maior que 127:
+  `espera % 100` nos 7 bits e mais 4 bytes `00 03 hh ll` com `espera / 100`. Fim = `00 00`.
+- Os buffers de fábrica têm esperas `00 04 hh ll` (unidade desconhecida); o Salamandra recusa decodificá-los.
+- Entrada da matriz que dispara a macro (`FUN_0040c2c0`, `FUN_0040cea0`): `[10, 00, modo, buffer]`, com
+  modo `01` repetir N vezes, `02` até soltar a tecla, `04` até apertar qualquer tecla (textos `tc_macro_loop1` a `3`).
+- `k500 macro-set <1-32> [--repeat N] <passos>`, `k500 macro-key <índice> <1-32> [count|held|press]`,
+  `k500 restore-macros <pasta>` (o `k500 dump` agora salva as 4 páginas). Confirmado: macro `h i` numa
+  tecla digitou `hi`; backup restaurado byte a byte. Modos `held` e `press` e esperas longas ainda sem teste ao vivo.
+- Falta: camada Fn.
 
