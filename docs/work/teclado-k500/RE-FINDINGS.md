@@ -202,7 +202,7 @@ Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste a
 - As entradas são posições da matriz, não teclas na ordem do teclado. O nome vem do uso HID que cada uma guarda.
 - `k500 keys` lista a função de cada tecla (só leitura). `k500 remap <índice> <tecla>` troca uma tecla comum,
   modificador ou mídia (`media:play`; a entrada extra, quando a tecla é indireta); funções e macros não são trocadas.
-  Mídia tem teste só com fakes; play (0xCD) e mute (0xE2) foram gravados e testados ao vivo em 11/12/2026; 0xE9 e 0xEA vieram de fábrica; os outros 8 faltam conferir.
+  Mídia tem teste só com fakes; play (0xCD) e mute (0xE2) foram gravados e testados ao vivo em 11/12/2026; 0xE9 e 0xEA vieram de fábrica; em 11/12/2026, no macOS, anterior (0xB6) e próxima (0xB5) funcionaram; parar (0xB7), player (0x0183), e-mail (0x018A), página inicial (0x0223), meu computador (0x0194) e calculadora (0x0192) não fizeram nada. O teclado enviou os códigos (gravação conferida); o macOS costuma ignorar esses usos de consumidor, então o efeito deve variar por sistema e precisa de teste no Windows e no Linux.
   A gravação lê duas vezes, exige matriz plausível (zerada por instantes após troca de luz não passa), regrava a
   matriz inteira e confere a releitura.
 - **Confirmado no teclado real (11/12/2026):** `k500 remap 1 x` (tecla comum) e `k500 remap 0 x` (Esc, indireta)

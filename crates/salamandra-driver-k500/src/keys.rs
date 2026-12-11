@@ -181,8 +181,9 @@ pub fn parse_usage(text: &str) -> Result<u8, Error> {
 }
 
 /// Usos de consumidor (mídia) padrão do HID. Confirmados no teclado real (11/12/2026): 0xCD (play) e 0xE2 (mute)
-/// gravados e testados ao vivo; 0xE9 e 0xEA lidos de fábrica. Os outros seguem a tabela de
-/// uso de consumidor e faltam conferir.
+/// gravados e testados ao vivo; 0xE9 e 0xEA lidos de fábrica; 0xB6 e 0xB5 testados ao vivo no macOS. Os demais
+/// (0xB7, 0x0183, 0x018A, 0x0223, 0x0194, 0x0192) seguem a tabela de uso de consumidor e não fizeram nada no macOS;
+/// conferir no Windows e no Linux.
 pub const MEDIA: &[(u16, &str)] = &[
     (0x00CD, "play"),
     (0x00B7, "stop"),
