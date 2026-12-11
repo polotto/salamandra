@@ -112,7 +112,11 @@
     row = to;
   }
 
-  const clampDelay = (v: number) => Math.min(655350, Math.max(3, Math.round(v) || 3));
+  // Mesma regra do driver: acima de 127 ms o teclado guarda centenas + resto (resto mínimo 3).
+  const clampDelay = (v: number) => {
+    const ms = Math.min(655350, Math.max(3, Math.round(v) || 3));
+    return ms < 128 ? ms : Math.floor(ms / 100) * 100 + Math.max(3, ms % 100);
+  };
 </script>
 
 {#if !keys}
