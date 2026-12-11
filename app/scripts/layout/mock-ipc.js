@@ -80,11 +80,9 @@
     .map(([en, pt], id) => ({ id, name_en: en, name_pt: pt, random: en === "Random" }));
   let light = { active: 1, patterns: pats, colors: lightColors, speed_min: 0, speed_max: 4, brightness_min: 0, brightness_max: 4 };
 
-  const keyLabels = ["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
-    "-", "=", "Backspace", "Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Caps Lock", "A", "S", "D", "F", "G", "H", "J", "K", "L",
-    "Enter", "Left Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Right Shift", "Left Ctrl", "Left Win", "Left Alt", "Space", "Right Alt", "Fn", "Menu", "Right Ctrl"];
+  const kbKeyNames = {"0": "esc", "1": "`", "2": "tab", "3": "capslock", "4": "lshift", "5": "lctrl", "7": "1", "8": "q", "9": "a", "10": "z", "11": "lgui", "12": "f1", "13": "2", "14": "w", "15": "s", "16": "x", "17": "lalt", "18": "f2", "19": "3", "20": "e", "21": "d", "22": "c", "24": "f3", "25": "4", "26": "r", "27": "f", "28": "v", "30": "f4", "31": "5", "32": "t", "33": "g", "34": "b", "35": "space", "36": "f5", "37": "6", "38": "y", "39": "h", "40": "n", "42": "f6", "43": "7", "44": "u", "45": "j", "46": "m", "48": "f7", "49": "8", "50": "i", "51": "k", "52": ",", "53": "ralt", "54": "f8", "55": "9", "56": "o", "57": "l", "58": ".", "59": "rctrl", "60": "f9", "61": "0", "62": "p", "63": ";", "64": "/", "65": "função 20:000000", "66": "f10", "67": "-", "68": "[", "69": "'", "70": "rshift", "72": "f11", "73": "=", "74": "]", "75": "\\", "76": "iso\\", "77": "left", "78": "f12", "79": "backspace", "80": "\\", "81": "enter", "82": "up", "83": "down", "84": "printscreen", "85": "numlock", "86": "kp7", "87": "kp4", "88": "kp1", "89": "right", "90": "kp-", "91": "kp/", "92": "kp8", "93": "kp5", "94": "kp2", "95": "kp0", "96": "kp+", "97": "kp*", "98": "kp9", "99": "kp6", "100": "kp3", "101": "kp.", "103": "numlock", "104": "kp7", "105": "kp4", "106": "kp1", "107": "kp0", "109": "kp/", "110": "kp8", "111": "kp5", "112": "kp2", "115": "kp*", "116": "kp9", "117": "kp6", "118": "kp3", "119": "kp.", "121": "kp-", "122": "kp+", "123": "uso 0x85", "124": "kpenter"};
   let keys = {
-    keys: keyLabels.map((name, index) => ({ index, name, editable: !["Fn", "Space"].includes(name) })),
+    keys: Object.entries(kbKeyNames).map(([index, name]) => ({ index: Number(index), name, editable: !name.startsWith("função") })),
     choices: [["A", 4], ["B", 5], ["Caps Lock", 57], ["Left Ctrl", 224], ["Esc", 41], ["F13", 104], ["Volume Up", 128]].map(([name, usage]) => ({ name, usage, media: name === "Volume Up" })),
   };
 

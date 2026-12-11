@@ -257,6 +257,7 @@ const en: Record<string, string> = {
   "Teclas do teclado K500": "K500 keyboard keys",
   "Nenhum dispositivo conectado. Ligue um mouse ou teclado suportado por USB.": "No device connected. Plug in a supported mouse or keyboard over USB.",
   "Teclas do teclado": "Keyboard keys",
+  "Outras teclas da matriz:": "Other matrix keys:",
   "Escolha uma tecla para trocar a função dela.": "Pick a key to change its function.",
   "Nova função": "New function",
   "Trocar tecla": "Change key",

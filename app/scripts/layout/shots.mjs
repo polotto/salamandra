@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = resolve(here, "../..");
-const OUT = "/tmp/layout-shots";
+const OUT = process.env.SHOTS_OUT || "/tmp/layout-shots";
 const mock = readFileSync(resolve(here, "mock-ipc.js"), "utf8");
 const themes = ["light", "dark"];
 const sizes = [[900, 600], [1400, 900]];
