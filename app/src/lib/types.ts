@@ -213,6 +213,20 @@ export interface KeyChoice {
   media: boolean;
 }
 
+export interface MacroStep {
+  key: number;
+  down: boolean;
+  delay_ms: number;
+}
+
+export interface MacroSlot {
+  slot: number;
+  repeat: number;
+  steps: MacroStep[];
+  supported: boolean;
+  names: string[];
+}
+
 export interface KeysState {
   keys: KeyInfo[];
   choices: KeyChoice[];

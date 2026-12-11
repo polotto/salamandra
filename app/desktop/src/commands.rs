@@ -104,6 +104,17 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
             )?),
             "keyboard_connected" => out(self.keys.connected()),
             "keyboard_keys" => out(self.keys.state()?),
+            "keyboard_macros" => out(self.keys.macros()?),
+            "set_keyboard_macro" => out(self.keys.set_macro(
+                arg(args, "slot")?,
+                arg(args, "repeat")?,
+                arg(args, "steps")?,
+            )?),
+            "assign_keyboard_macro" => out(self.keys.assign_macro(
+                arg(args, "index")?,
+                arg(args, "slot")?,
+                arg::<String>(args, "mode")?.as_str(),
+            )?),
             "set_keyboard_key" => out(self.keys.set(
                 arg(args, "index")?,
                 arg(args, "usage")?,

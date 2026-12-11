@@ -17,7 +17,7 @@ const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", 
 // nome, tela da barra lateral, aba interna, vazio?
 const screens = [
   ["perfil-geral", "Perfis", "Geral"], ["perfil-dpi", "Perfis", "DPI"], ["perfil-luz", "Perfis", "Luz"], ["perfil-botoes", "Perfis", "Botões"],
-  ["macros", "Macros"], ["acoes", "Ações"], ["luz-teclado", "Luz"], ["teclas", "Teclas"],
+  ["macros", "Macros"], ["macros-teclado", "Macros#2"], ["acoes", "Ações"], ["luz-teclado", "Luz"], ["teclas", "Teclas"],
   ["atalhos-globais", "Atalhos globais"], ["sobre", "Sobre"], ["vazio", null, null, true],
 ];
 
@@ -105,7 +105,8 @@ try {
     await page.goto(url, { waitUntil: "networkidle" });
     await page.waitForTimeout(400);
     if (nav) {
-      await page.locator("nav.sidebar button.item", { hasText: new RegExp(`^\\s*${nav}\\s*$`) }).first().click();
+      const [label, nth] = nav.split("#");
+      await page.locator("nav.sidebar button.item", { hasText: new RegExp(`^\\s*${label}\\s*$`) }).nth(nth ? Number(nth) - 1 : 0).click();
       await page.waitForTimeout(250);
     }
     if (tab) {

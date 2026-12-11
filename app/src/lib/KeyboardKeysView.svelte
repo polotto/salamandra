@@ -90,7 +90,7 @@
           </label>
           <button class="primary" disabled={busy} onclick={apply}>{t("Trocar tecla")}</button>
         {:else}
-          <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, macro ou Fn).")}</p>
+          <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, função ou Fn).")}</p>
         {/if}
         <p class="muted">{t("Cada troca é gravada na hora. Para desfazer, troque de volta.")}</p>
       </section>

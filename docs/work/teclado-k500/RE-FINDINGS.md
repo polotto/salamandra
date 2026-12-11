@@ -218,9 +218,10 @@ Só análise do oficial; nada foi gravado no teclado.
   `espera % 100` nos 7 bits e mais 4 bytes `00 03 hh ll` com `espera / 100`. Fim = `00 00`.
 - Os buffers de fábrica têm esperas `00 04 hh ll` (unidade desconhecida); o Salamandra recusa decodificá-los.
 - Entrada da matriz que dispara a macro (`FUN_0040c2c0`, `FUN_0040cea0`): `[10, 00, modo, buffer]`, com
-  modo `01` repetir N vezes, `02` até soltar a tecla, `04` até apertar qualquer tecla (textos `tc_macro_loop1` a `3`).
+  modo `01` repetir N vezes, `04` repetir enquanto a tecla está apertada, `02` liga e desliga a cada aperto
+  (repete até apertar de novo). Os dois últimos foram testados no teclado real; a ordem é a inversa da dos textos `tc_macro_loop2/3`.
 - `k500 macro-set <1-32> [--repeat N] <passos>`, `k500 macro-key <índice> <1-32> [count|held|press]`,
   `k500 restore-macros <pasta>` (o `k500 dump` agora salva as 4 páginas). Confirmado: macro `h i` numa
-  tecla digitou `hi`; backup restaurado byte a byte. Modos `held` e `press` e esperas longas ainda sem teste ao vivo.
+  tecla digitou `hi`; backup restaurado byte a byte. Modos `held` (04) e `press` (02) confirmados ao vivo; espera longa gravada (200 ms), temporização ainda não medida.
 - Falta: camada Fn.
 

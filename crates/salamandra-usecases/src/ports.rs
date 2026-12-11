@@ -32,4 +32,16 @@ pub trait KeyboardGateway {
     fn read_keys(&self) -> Result<Vec<u8>, Error>;
     /// Igual a [`update_profile`](Self::update_profile), para a matriz de teclas.
     fn update_keys(&self, change: ProfileChange) -> Result<(), Error>;
+    /// As 4 páginas de macro (1024 bytes cada), só leitura.
+    fn read_macro_pages(&self) -> Result<Vec<Vec<u8>>, Error> {
+        Err(Error::Invalid("macros não suportadas".into()))
+    }
+    /// Grava a macro no buffer `buffer` (0 a 31), com as proteções do driver.
+    fn set_macro(
+        &self,
+        _buffer: usize,
+        _macro_: &salamandra_driver_k500::macros::Macro,
+    ) -> Result<(), Error> {
+        Err(Error::Invalid("macros não suportadas".into()))
+    }
 }
