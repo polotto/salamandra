@@ -9,6 +9,7 @@
   import ActionsView from "$lib/ActionsView.svelte";
   import KeyboardView from "$lib/KeyboardView.svelte";
   import KeyboardLightView from "$lib/KeyboardLightView.svelte";
+  import KeyboardKeysView from "$lib/KeyboardKeysView.svelte";
   import PermissionsCard from "$lib/PermissionsCard.svelte";
   import { installNativeFeel } from "$lib/nativeFeel";
   import "../app.css";
@@ -102,6 +103,9 @@
     <button class="item" class:selected={app.page.kind === "light"} onclick={() => (app.page = { kind: "light" })}>
       {t("Luz do teclado")}
     </button>
+    <button class="item" class:selected={app.page.kind === "keys"} onclick={() => (app.page = { kind: "keys" })}>
+      {t("Teclas do teclado")}
+    </button>
     <button class="item" class:selected={app.page.kind === "about"} onclick={() => (app.page = { kind: "about" })}>
       {t("Sobre")}
     </button>
@@ -162,6 +166,9 @@
     {:else if app.page.kind === "light"}
       <header class="page-header"><h1>{t("Luz do teclado")}</h1></header>
       <KeyboardLightView />
+    {:else if app.page.kind === "keys"}
+      <header class="page-header"><h1>{t("Teclas do teclado")}</h1></header>
+      <KeyboardKeysView />
     {:else}
       <header class="page-header"><h1>{t("Sobre")}</h1></header>
       <div class="about">

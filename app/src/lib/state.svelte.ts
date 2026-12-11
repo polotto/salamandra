@@ -3,7 +3,7 @@ import { confirmDialog, openFile, saveFile } from "./bridge";
 import type { ConnectedMouse, DeviceEvent, MacroEvent, ModelInfo, Profile } from "./types";
 import { t } from "./i18n.svelte";
 
-export type Page = { kind: "profile"; index: number } | { kind: "macros" } | { kind: "actions" } | { kind: "keyboard" } | { kind: "light" } | { kind: "about" };
+export type Page = { kind: "profile"; index: number } | { kind: "macros" } | { kind: "actions" } | { kind: "keyboard" } | { kind: "light" } | { kind: "keys" } | { kind: "about" };
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

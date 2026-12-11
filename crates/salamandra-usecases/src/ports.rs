@@ -22,9 +22,12 @@ pub trait Files {
 /// Monta o novo bloco de perfil a partir do atual.
 pub type ProfileChange<'a> = &'a dyn Fn(&[u8]) -> Result<Vec<u8>, Error>;
 
-/// Teclado K500-B94: só o bloco de perfil, que guarda a luz.
+/// Teclado K500-B94: o bloco de perfil (luz) e a matriz de teclas.
 pub trait KeyboardGateway {
     fn read_profile(&self) -> Result<Vec<u8>, Error>;
     /// Lê com as proteções do driver, aplica `change` e grava o resultado conferido.
     fn update_profile(&self, change: ProfileChange) -> Result<(), Error>;
+    fn read_keys(&self) -> Result<Vec<u8>, Error>;
+    /// Igual a [`update_profile`](Self::update_profile), para a matriz de teclas.
+    fn update_keys(&self, change: ProfileChange) -> Result<(), Error>;
 }

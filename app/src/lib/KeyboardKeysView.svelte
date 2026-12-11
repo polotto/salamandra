@@ -1,0 +1,126 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { keyboardKeys, setKeyboardKey } from "./api";
+  import { t } from "./i18n.svelte";
+  import type { KeysState } from "./types";
+
+  let state_ = $state<KeysState | null>(null);
+  let error = $state<string | null>(null);
+  let message = $state<string | null>(null);
+  let busy = $state(false);
+  let selected = $state<number | null>(null);
+  let usage = $state(0x04);
+
+  const current = $derived(state_?.keys.find((k) => k.index === selected) ?? null);
+
+  async function run(job: () => Promise<KeysState>, done?: string) {
+    busy = true;
+    message = null;
+    try {
+      state_ = await job();
+      error = null;
+      message = done ?? null;
+    } catch (e) {
+      error = String(e);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function pick(index: number) {
+    selected = index;
+    const name = state_?.keys.find((k) => k.index === index)?.name;
+    usage = state_?.choices.find((c) => c.name === name)?.usage ?? usage;
+  }
+
+  const apply = () => {
+    if (selected === null) return;
+    const index = selected;
+    run(() => setKeyboardKey(index, usage), t("Tecla trocada e conferida no teclado."));
+  };
+
+  onMount(() => {
+    run(keyboardKeys);
+  });
+</script>
+
+{#if !state_}
+  <div class="empty">
+    <h2>{t("Teclado K500 não encontrado")}</h2>
+    <p>{t("Conecte o teclado Machenike K500-B94 por USB.")}</p>
+    {#if error}<p class="error selectable">{error}</p>{/if}
+    <button class="primary" disabled={busy} onclick={() => run(keyboardKeys)}>{t("Tentar de novo")}</button>
+  </div>
+{:else}
+  <div class="keys">
+    <section class="card">
+      <p class="muted">{t("Escolha uma tecla para trocar a função dela.")}</p>
+      <div class="grid" role="listbox" aria-label={t("Teclas do teclado")}>
+        {#each state_.keys as k}
+          <button
+            role="option"
+            aria-selected={selected === k.index}
+            class="key"
+            class:selected={selected === k.index}
+            class:locked={!k.editable}
+            disabled={busy}
+            onclick={() => pick(k.index)}
+          >
+            {k.name}
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    {#if current}
+      <section class="card">
+        {#if current.editable}
+          <label class="row">
+            <span>{t("Nova função")}</span>
+            <select bind:value={usage} disabled={busy}>
+              {#each state_.choices as c}
+                <option value={c.usage}>{c.name}</option>
+              {/each}
+            </select>
+          </label>
+          <button class="primary" disabled={busy} onclick={apply}>{t("Trocar tecla")}</button>
+        {:else}
+          <p class="muted">{t("Esta tecla não pode ser trocada aqui (mídia, luz, macro ou Fn).")}</p>
+        {/if}
+        <p class="muted">{t("Cada troca é gravada na hora. Para desfazer, troque de volta.")}</p>
+      </section>
+    {/if}
+  </div>
+  <footer class="bar">
+    <span class="status selectable">{error ?? message ?? ""}</span>
+    <button disabled={busy} onclick={() => run(keyboardKeys)}>{t("Ler de novo")}</button>
+  </footer>
+{/if}
+
+<style>
+  .keys {
+    display: grid;
+    gap: 16px;
+    padding: 0 0 16px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+  }
+  .key {
+    text-align: center;
+  }
+  .key.selected {
+    outline: 2px solid var(--accent, #4c8dff);
+  }
+  .key.locked {
+    opacity: 0.6;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+</style>
