@@ -481,7 +481,7 @@ pub fn k500_remap<T: Transport>(transport: T, index: &str, key: &str) -> Result<
     let before = kb.update_keys(|m| match new {
         keys::Entry::Media(u) => keys::with_media(m, index, u),
         keys::Entry::Key(u) => keys::with_key(m, index, u),
-        _ => unreachable!(),
+        _ => Err(invalid("tipo de tecla não suportado")),
     })?;
     let old = keys::resolve(&before, index)?;
     let old_name = keys::describe(old);
