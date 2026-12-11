@@ -3,6 +3,8 @@
   import { keyboardKeys, setKeyboardKey } from "./api";
   import { t } from "./i18n.svelte";
   import type { KeysState } from "./types";
+  import KeyboardLayout from "./KeyboardLayout.svelte";
+  import { KEY_LAYOUT, shortLabel } from "./keyboardLayout";
 
   let state_ = $state<KeysState | null>(null);
   let error = $state<string | null>(null);
@@ -12,6 +14,10 @@
   let choice = $state("k4");
   const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
+  const labelOf = (m: number) => state_?.keys.find((k) => k.index === m)?.name ?? "";
+  const drawn = new Set(KEY_LAYOUT.map((k) => k.matrix));
+  // Teclas que a matriz expõe mas o desenho não tem (ex.: a tecla extra do layout ISO): ficam numa lista de reserva.
+  const others = $derived((state_?.keys ?? []).filter((k) => !drawn.has(k.index) && k.editable));
   const current = $derived(state_?.keys.find((k) => k.index === selected) ?? null);
 
   async function run(job: () => Promise<KeysState>, done?: string) {
@@ -59,22 +65,24 @@
   <div class="keys">
     <section class="card">
       <p class="muted">{t("Escolha uma tecla para trocar a função dela.")}</p>
-      <div class="grid" role="listbox" aria-label={t("Teclas do teclado")}>
-        {#each state_.keys as k}
-          <button
-            role="option"
-            aria-selected={selected === k.index}
-            class="key"
-            class:selected={selected === k.index}
-            class:locked={!k.editable}
-            class:wide={k.name.length > 6}
-            disabled={busy}
-            onclick={() => pick(k.index)}
-          >
-            {k.name}
-          </button>
-        {/each}
-      </div>
+      <KeyboardLayout
+        title={t("Teclas do teclado")}
+        {selected}
+        disabled={busy}
+        label={(m) => shortLabel(labelOf(m))}
+        locked={(m) => !(state_?.keys.find((k) => k.index === m)?.editable ?? false)}
+        onpick={(m) => pick(m)}
+      />
+      {#if others.length}
+        <p class="muted">{t("Outras teclas da matriz:")}</p>
+        <div class="others">
+          {#each others as k}
+            <button class="chip" class:selected={selected === k.index} disabled={busy} onclick={() => pick(k.index)}>
+              {shortLabel(k.name)} ({k.index})
+            </button>
+          {/each}
+        </div>
+      {/if}
     </section>
 
     {#if current}
@@ -107,31 +115,13 @@
     display: grid;
     gap: 16px;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
-    grid-auto-flow: dense;
+  .others {
+    display: flex;
+    flex-wrap: wrap;
     gap: 6px;
-    padding-bottom: 16px;
   }
-  .key {
-    height: 32px;
-  }
-  .key.wide {
-    grid-column: span 2;
-  }
-  .key {
-    text-align: center;
-    white-space: nowrap;
-    padding: 0 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .key.selected {
+  .chip.selected {
     outline: 2px solid var(--accent, #4c8dff);
-  }
-  .key.locked {
-    opacity: 0.6;
   }
   .row {
     display: flex;

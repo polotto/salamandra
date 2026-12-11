@@ -69,5 +69,6 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 - [x] F.3 barra lateral por dispositivo, perfis em abas
 - [ ] F.4 luz por tecla e modo jogo (teclado à mão)
 - [ ] F.5 camada Fn. Mídia por tecla e macros do teclado feitas (CLI e tela Macros no app), confirmadas ao vivo no CLI; tela Macros conferida no teclado real. Fn: só Win, Esc e setas usam as extras 60 a 69 (testado ao vivo); F1 a F12 e Alt são do firmware. Mídia: anterior e próxima testadas no Mac; os outros 6 usos sem efeito no macOS (conferir no Windows e Linux). Luz por tecla: os dados do modo jogo funcionam (Fn + 1 a 5); falta a tabela tecla -> LED e a tela. Falta decidir se vale editar esses 6 atalhos
+- [x] F.8 tela Teclas do K500 desenhada no layout físico do teclado (`KeyboardLayout.svelte`, tabela de posições em `keyboardLayout.ts`)
 - [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
 - [x] F.7 rodada de qualidade do layout: `node app/scripts/layout/shots.mjs` (capturas e medição)
