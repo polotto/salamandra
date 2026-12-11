@@ -180,6 +180,33 @@ pub fn parse_usage(text: &str) -> Result<u8, Error> {
         .ok_or_else(|| Error::Invalid(format!("tecla desconhecida: {text}")))
 }
 
+/// Usos de consumidor (mídia) que a matriz aceita, lidos do teclado real (10/12/2026).
+pub const MEDIA: &[(u16, &str)] = &[
+    (0x00CD, "play"),
+    (0x00B7, "stop"),
+    (0x00B6, "previous"),
+    (0x00B5, "next"),
+    (0x00E9, "volume-up"),
+    (0x00EA, "volume-down"),
+    (0x00E2, "mute"),
+    (0x0183, "media-player"),
+    (0x018A, "mail"),
+    (0x0223, "home-page"),
+    (0x0194, "my-computer"),
+    (0x0192, "calculator"),
+];
+
+/// Nome curto de um uso de mídia.
+pub fn media_name(usage: u16) -> Option<&'static str> {
+    MEDIA.iter().find(|(u, _)| *u == usage).map(|(_, n)| *n)
+}
+
+/// Uso de mídia a partir do nome (`play`, `volume-up`), sem prefixo.
+pub fn parse_media(text: &str) -> Option<u16> {
+    let lower = text.to_ascii_lowercase();
+    MEDIA.iter().find(|(_, n)| *n == lower).map(|(u, _)| *u)
+}
+
 fn check_matrix(matrix: &[u8]) -> Result<(), Error> {
     if matrix.len() != KEY_MATRIX_LEN {
         return Err(Error::Invalid(format!(
@@ -246,7 +273,9 @@ pub fn describe(entry: Entry) -> String {
         Entry::Key(u) | Entry::Modifier(u) => usage_name(u)
             .map(str::to_string)
             .unwrap_or_else(|| format!("uso 0x{u:02x}")),
-        Entry::Media(u) => format!("mídia 0x{u:04x}"),
+        Entry::Media(u) => media_name(u)
+            .map(|n| format!("media:{n}"))
+            .unwrap_or_else(|| format!("mídia 0x{u:04x}")),
         Entry::Indirect(i) => format!("-> extra {i}"),
         Entry::Function { kind, value } => format!("função {kind:02x}:{value:06x}"),
     }
@@ -259,9 +288,12 @@ pub fn describe(entry: Entry) -> String {
 pub fn with_key(matrix: &[u8], index: usize, usage: u8) -> Result<Vec<u8>, Error> {
     check_matrix_block(matrix)?;
     let current = resolve(matrix, index)?;
-    if !matches!(current, Entry::Key(_) | Entry::Modifier(_)) {
+    if !matches!(
+        current,
+        Entry::Key(_) | Entry::Modifier(_) | Entry::Media(_)
+    ) {
         return Err(Error::Invalid(format!(
-            "a tecla {index} hoje é {}; só troco teclas comuns e modificadores",
+            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores e mídia",
             describe(current)
         )));
     }
@@ -278,6 +310,33 @@ pub fn with_key(matrix: &[u8], index: usize, usage: u8) -> Result<Vec<u8>, Error
     };
     let mut out = matrix.to_vec();
     out[slot * 4..slot * 4 + 4].copy_from_slice(&[kind, 0, 0, code]);
+    Ok(out)
+}
+
+/// Cópia da matriz com a tecla `index` trocada por uma tecla de mídia (`usage` da tabela
+/// `MEDIA`). Mesmas proteções de `with_key`: só troca tecla comum, modificador ou mídia.
+pub fn with_media(matrix: &[u8], index: usize, usage: u16) -> Result<Vec<u8>, Error> {
+    check_matrix_block(matrix)?;
+    if media_name(usage).is_none() {
+        return Err(Error::Invalid(format!("mídia 0x{usage:04x} não permitida")));
+    }
+    let current = resolve(matrix, index)?;
+    if !matches!(
+        current,
+        Entry::Key(_) | Entry::Modifier(_) | Entry::Media(_)
+    ) {
+        return Err(Error::Invalid(format!(
+            "a tecla {index} hoje é {}; só troco teclas comuns, modificadores e mídia",
+            describe(current)
+        )));
+    }
+    let slot = match entry(matrix, index)? {
+        Entry::Indirect(extra) => KEY_SLOTS + extra as usize,
+        _ => index,
+    };
+    let mut out = matrix.to_vec();
+    let [hi, lo] = usage.to_be_bytes();
+    out[slot * 4..slot * 4 + 4].copy_from_slice(&[0x04, 0, hi, lo]);
     Ok(out)
 }
 
@@ -353,13 +412,55 @@ mod tests {
     #[test]
     fn with_key_refuses_media_functions_and_bad_input() {
         let m = real();
-        assert!(with_key(&m, 5, 0x04).is_err(), "mídia");
         assert!(with_key(&m, 6, 0x04).is_err(), "função do teclado");
         assert!(with_key(&m, KEY_SLOTS, 0x04).is_err());
         assert!(with_key(&m, 1, 0x01).is_err());
         assert!(with_key(&m, 1, 0x70).is_err());
         assert!(with_key(&vec![0u8; KEY_MATRIX_LEN], 1, 0x04).is_err());
         assert!(with_key(&m[..100], 1, 0x04).is_err());
+    }
+
+    #[test]
+    fn with_media_writes_a_media_entry_and_media_can_be_swapped_back() {
+        let m = real();
+        let out = with_media(&m, 1, 0x00CD).unwrap();
+        assert_eq!(&out[4..8], &[4, 0, 0x00, 0xCD]);
+        assert_eq!(out[..4], m[..4]);
+        assert_eq!(out[8..], m[8..]);
+        assert_eq!(describe(resolve(&out, 1).unwrap()), "media:play");
+        // Indireta: a entrada extra muda.
+        let out = with_media(&m, 0, 0x0183).unwrap();
+        assert_eq!(
+            &out[(KEY_SLOTS + 13) * 4..(KEY_SLOTS + 13) * 4 + 4],
+            &[4, 0, 0x01, 0x83]
+        );
+        // Volta de mídia para tecla comum e de mídia para outra mídia.
+        let back = with_key(&with_media(&m, 1, 0x00CD).unwrap(), 1, 0x35).unwrap();
+        assert_eq!(&back[4..8], &[0, 0, 0, 0x35]);
+        let other = with_media(&with_media(&m, 1, 0x00CD).unwrap(), 1, 0x00E2).unwrap();
+        assert_eq!(&other[4..8], &[4, 0, 0x00, 0xE2]);
+        // Mídia que já estava no teclado (a entrada 5 aponta para a extra 49).
+        assert!(with_media(&m, 5, 0x00B6).is_ok());
+    }
+
+    #[test]
+    fn with_media_refuses_functions_unknown_usage_and_bad_input() {
+        let m = real();
+        assert!(with_media(&m, 6, 0x00CD).is_err(), "função do teclado");
+        assert!(with_media(&m, 1, 0x1234).is_err(), "uso fora da tabela");
+        assert!(with_media(&m, KEY_SLOTS, 0x00CD).is_err());
+        assert!(with_media(&vec![0u8; KEY_MATRIX_LEN], 1, 0x00CD).is_err());
+        assert!(with_media(&m[..100], 1, 0x00CD).is_err());
+    }
+
+    #[test]
+    fn media_names_round_trip() {
+        for (usage, name) in MEDIA {
+            assert_eq!(media_name(*usage), Some(*name));
+            assert_eq!(parse_media(name), Some(*usage));
+        }
+        assert_eq!(parse_media("PLAY"), Some(0x00CD));
+        assert_eq!(parse_media("nada"), None);
     }
 
     #[test]

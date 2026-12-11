@@ -468,19 +468,30 @@ pub fn k500_keys<T: Transport>(transport: T) -> Result<String, Error> {
 pub fn k500_remap<T: Transport>(transport: T, index: &str, key: &str) -> Result<String, Error> {
     use salamandra_driver_k500::{keys, Keyboard};
     let index: usize = index.parse().map_err(|_| invalid("índice inválido"))?;
-    let usage = keys::parse_usage(key)?;
+    // `media:play` troca por mídia; qualquer outro nome é uma tecla comum.
+    let media = key.strip_prefix("media:").map(|n| {
+        keys::parse_media(n)
+            .ok_or_else(|| invalid("mídia desconhecida (play, stop, previous, next, volume-up...)"))
+    });
+    let new = match media {
+        Some(usage) => keys::Entry::Media(usage?),
+        None => keys::Entry::Key(keys::parse_usage(key)?),
+    };
     let mut kb = Keyboard::new(transport);
-    let before = kb.update_keys(|m| keys::with_key(m, index, usage))?;
+    let before = kb.update_keys(|m| match new {
+        keys::Entry::Media(u) => keys::with_media(m, index, u),
+        keys::Entry::Key(u) => keys::with_key(m, index, u),
+        _ => unreachable!(),
+    })?;
     let old = keys::resolve(&before, index)?;
-    let (old_name, back) = (keys::describe(old), keys::describe(old));
-    let now = keys::describe(keys::Entry::Key(usage));
+    let old_name = keys::describe(old);
+    let now = keys::describe(new);
     let undo = match old {
-        keys::Entry::Key(u) | keys::Entry::Modifier(u) if keys::parse_usage(&back).is_ok() => {
-            format!(
-                "k500 remap {index} {}",
-                keys::usage_name(u).unwrap_or(&back)
-            )
-        }
+        keys::Entry::Key(u) | keys::Entry::Modifier(u) => format!(
+            "k500 remap {index} {}",
+            keys::usage_name(u).unwrap_or(&old_name)
+        ),
+        keys::Entry::Media(_) => format!("k500 remap {index} {old_name}"),
         _ => "k500 restore-keys <pasta do dump>".to_string(),
     };
     Ok(format!(
@@ -1270,7 +1281,7 @@ mod k500_tests {
         let (t, kb) = shared();
         let text = k500_keys(t).unwrap();
         assert!(text.contains("  0  a"), "{text}");
-        assert!(text.contains("mídia 0x00ea"), "{text}");
+        assert!(text.contains("media:volume-down"), "{text}");
         assert_eq!(kb.borrow().writes, 0);
     }
 
@@ -1285,8 +1296,27 @@ mod k500_tests {
     }
 
     #[test]
+    fn remap_assigns_media_and_says_how_to_undo() {
+        let (t, kb) = shared();
+        let text = k500_remap(t, "1", "media:play").unwrap();
+        assert!(text.contains("tecla 1: b -> media:play"), "{text}");
+        assert!(text.contains("Para voltar: k500 remap 1 b"), "{text}");
+        assert_eq!(&kb.borrow().matrix[4..8], &[4, 0, 0x00, 0xCD]);
+        let text = k500_remap(Shared(kb.clone()), "1", "b").unwrap();
+        assert!(
+            text.contains("Para voltar: k500 remap 1 media:play"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn remap_refuses_bad_input_media_and_unknown_keys_without_writing() {
-        for (index, key) in [("999", "a"), ("x", "a"), ("1", "banana"), ("4", "a")] {
+        for (index, key) in [
+            ("999", "a"),
+            ("x", "a"),
+            ("1", "banana"),
+            ("1", "media:nada"),
+        ] {
             let (t, kb) = shared();
             assert!(k500_remap(t, index, key).is_err(), "{index} {key}");
             assert_eq!(kb.borrow().writes, 0, "{index} {key}");

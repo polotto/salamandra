@@ -40,4 +40,5 @@ export const setKeyboardLight = (pattern: number, speed: number | null, brightne
   invoke<LightState>("set_keyboard_light", { pattern, speed, brightness, color });
 export const keyboardConnected = () => invoke<boolean>("keyboard_connected");
 export const keyboardKeys = () => invoke<KeysState>("keyboard_keys");
-export const setKeyboardKey = (index: number, usage: number) => invoke<KeysState>("set_keyboard_key", { index, usage });
+export const setKeyboardKey = (index: number, usage: number, media: boolean) =>
+  invoke<KeysState>("set_keyboard_key", { index, usage, media });
