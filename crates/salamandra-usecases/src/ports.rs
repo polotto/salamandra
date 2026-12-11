@@ -27,6 +27,8 @@ pub trait KeyboardGateway {
     fn read_profile(&self) -> Result<Vec<u8>, Error>;
     /// Lê com as proteções do driver, aplica `change` e grava o resultado conferido.
     fn update_profile(&self, change: ProfileChange) -> Result<(), Error>;
+    /// O teclado está ligado? Só olha as interfaces USB, sem abrir nem falar com ele.
+    fn connected(&self) -> bool;
     fn read_keys(&self) -> Result<Vec<u8>, Error>;
     /// Igual a [`update_profile`](Self::update_profile), para a matriz de teclas.
     fn update_keys(&self, change: ProfileChange) -> Result<(), Error>;

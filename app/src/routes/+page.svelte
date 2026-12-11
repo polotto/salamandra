@@ -16,9 +16,12 @@
 
   onMount(() => {
     installNativeFeel();
-    app.connect();
+    app.connect().then(() => app.refreshKeyboard()).then(() => app.chooseStartPage());
     // Quem liga um segundo mouse com o app aberto vê o seletor ao voltar para a janela.
-    const refreshMice = () => api.connectedMice().then((m) => (app.mice = m)).catch(() => {});
+    const refreshMice = () => {
+      api.connectedMice().then((m) => (app.mice = m)).catch(() => {});
+      app.refreshKeyboard();
+    };
     window.addEventListener("focus", refreshMice);
     const unlisten = [onDeviceEvent((e) => app.onDeviceEvent(e)), onServiceError((m) => (app.error = m)), onKeyboardError((m) => (app.serviceError = m || null))];
     return () => {
@@ -53,6 +56,12 @@
   let version = $state("");
   api.appVersion().then((v) => (version = v));
 
+  // Cada dispositivo só aparece ligado. Quem está numa página dele não perde o lugar
+  // se o cabo soltar: o grupo fica até a pessoa trocar de página.
+  const showMouse = $derived(
+    app.connected || app.page.kind === "profile" || app.page.kind === "macros" || app.page.kind === "actions",
+  );
+  const showKeyboard = $derived(app.keyboardConnected || app.page.kind === "light" || app.page.kind === "keys");
   const pending = $derived(app.macroDirty || app.edited.some((_, p) => app.isDirty(p)));
   const rgb = (c: [number, number, number]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 </script>
@@ -77,34 +86,42 @@
         {#each app.mice as m}<option value={m.id}>{m.name}</option>{/each}
       </select>
     {/if}
-    <div class="section">{t("Perfis")}</div>
-    {#each app.edited as profile, p}
-      <button
-        class="item"
-        class:selected={app.page.kind === "profile" && app.page.index === p}
-        onclick={() => (app.page = { kind: "profile", index: p })}
-      >
-        <span class="dot" style:background={rgb(profile.led.rgb)}></span>
-        {t("Perfil")} {p + 1}
-        {#if app.activeProfile === p}<span class="tag">{t("ativo")}</span>{/if}
-        {#if app.isDirty(p)}<span class="dirty" title={t("Alterações não gravadas")}></span>{/if}
+    {#if showMouse}
+      <div class="section">{app.model?.name ?? t("Mouse")}</div>
+      {#each app.edited as profile, p}
+        <button
+          class="item"
+          class:selected={app.page.kind === "profile" && app.page.index === p}
+          onclick={() => (app.page = { kind: "profile", index: p })}
+        >
+          <span class="dot" style:background={rgb(profile.led.rgb)}></span>
+          {t("Perfil")} {p + 1}
+          {#if app.activeProfile === p}<span class="tag">{t("ativo")}</span>{/if}
+          {#if app.isDirty(p)}<span class="dirty" title={t("Alterações não gravadas")}></span>{/if}
+        </button>
+      {/each}
+      <button class="item" class:selected={app.page.kind === "macros"} onclick={() => (app.page = { kind: "macros" })}>
+        {t("Macros")}
       </button>
-    {/each}
-    <div class="section"></div>
-    <button class="item" class:selected={app.page.kind === "macros"} onclick={() => (app.page = { kind: "macros" })}>
-      {t("Macros")}
-    </button>
-    <button class="item" class:selected={app.page.kind === "actions"} onclick={() => (app.page = { kind: "actions" })}>
-      {t("Ações")}
-    </button>
+      <button class="item" class:selected={app.page.kind === "actions"} onclick={() => (app.page = { kind: "actions" })}>
+        {t("Ações")}
+      </button>
+    {/if}
+    {#if showKeyboard}
+      <div class="section">K500-B94</div>
+      <button class="item" class:selected={app.page.kind === "light"} onclick={() => (app.page = { kind: "light" })}>
+        {t("Luz")}
+      </button>
+      <button class="item" class:selected={app.page.kind === "keys"} onclick={() => (app.page = { kind: "keys" })}>
+        {t("Teclas")}
+      </button>
+    {/if}
+    {#if !showMouse && !showKeyboard}
+      <p class="nodevice">{t("Nenhum dispositivo conectado. Ligue um mouse ou teclado suportado por USB.")}</p>
+    {/if}
+    <div class="section">{t("Computador")}</div>
     <button class="item" class:selected={app.page.kind === "keyboard"} onclick={() => (app.page = { kind: "keyboard" })}>
-      {t("Teclado")}
-    </button>
-    <button class="item" class:selected={app.page.kind === "light"} onclick={() => (app.page = { kind: "light" })}>
-      {t("Luz do teclado")}
-    </button>
-    <button class="item" class:selected={app.page.kind === "keys"} onclick={() => (app.page = { kind: "keys" })}>
-      {t("Teclas do teclado")}
+      {t("Atalhos globais")}
     </button>
     <button class="item" class:selected={app.page.kind === "about"} onclick={() => (app.page = { kind: "about" })}>
       {t("Sobre")}
@@ -161,13 +178,13 @@
       <header class="page-header"><h1>{t("Ações")}</h1></header>
       <ActionsView />
     {:else if app.page.kind === "keyboard"}
-      <header class="page-header"><h1>{t("Teclado")}</h1></header>
+      <header class="page-header"><h1>{t("Atalhos globais")}</h1></header>
       <KeyboardView serviceError={app.serviceError} />
     {:else if app.page.kind === "light"}
-      <header class="page-header"><h1>{t("Luz do teclado")}</h1></header>
+      <header class="page-header"><h1>{t("Luz do teclado K500")}</h1></header>
       <KeyboardLightView />
     {:else if app.page.kind === "keys"}
-      <header class="page-header"><h1>{t("Teclas do teclado")}</h1></header>
+      <header class="page-header"><h1>{t("Teclas do teclado K500")}</h1></header>
       <KeyboardKeysView />
     {:else}
       <header class="page-header"><h1>{t("Sobre")}</h1></header>

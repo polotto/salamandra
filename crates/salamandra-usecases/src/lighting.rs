@@ -142,6 +142,10 @@ mod tests {
             Ok(())
         }
 
+        fn connected(&self) -> bool {
+            true
+        }
+
         fn read_keys(&self) -> Result<Vec<u8>, Error> {
             Err(Error::Invalid("sem teclas neste teste".into()))
         }
@@ -163,6 +167,9 @@ mod tests {
             }
             fn update_profile(&self, c: crate::ports::ProfileChange) -> Result<(), Error> {
                 self.0.update_profile(c)
+            }
+            fn connected(&self) -> bool {
+                self.0.connected()
             }
             fn read_keys(&self) -> Result<Vec<u8>, Error> {
                 self.0.read_keys()

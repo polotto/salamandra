@@ -10,6 +10,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 class AppState {
   connected = $state(false);
+  /** Teclado K500 ligado por USB (só olha as interfaces, não fala com ele). */
+  keyboardConnected = $state(false);
   /** Modelo do mouse conectado. */
   model = $state<ModelInfo | null>(null);
   /** Mouses conectados; o seletor só aparece com mais de um. */
@@ -28,6 +30,17 @@ class AppState {
   edited = $state<Profile[]>([]);
   macros = $state<MacroEvent[][]>([]);
   page = $state<Page>({ kind: "profile", index: 0 });
+
+  async refreshKeyboard() {
+    this.keyboardConnected = await api.keyboardConnected().catch(() => false);
+  }
+
+  /** Página inicial: a do primeiro dispositivo ligado; sem nenhum, os atalhos globais. */
+  chooseStartPage() {
+    if (this.page.kind !== "profile") return;
+    if (this.connected) return;
+    this.page = this.keyboardConnected ? { kind: "light" } : { kind: "keyboard" };
+  }
 
   isDirty(p: number) {
     return this.loaded[p] !== undefined && !same(this.loaded[p], this.edited[p]);

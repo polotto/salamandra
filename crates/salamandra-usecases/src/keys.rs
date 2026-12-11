@@ -39,6 +39,11 @@ impl Keys {
         Self { gateway }
     }
 
+    /// O teclado está ligado (só olha as interfaces USB).
+    pub fn connected(&self) -> bool {
+        self.gateway.connected()
+    }
+
     pub fn state(&self) -> Result<KeysState, Error> {
         describe(&self.gateway.read_keys()?)
     }
@@ -93,6 +98,9 @@ mod tests {
         }
         fn update_profile(&self, _: crate::ports::ProfileChange) -> Result<(), Error> {
             Err(Error::Invalid("sem perfil neste teste".into()))
+        }
+        fn connected(&self) -> bool {
+            true
         }
         fn read_keys(&self) -> Result<Vec<u8>, Error> {
             Ok(self.0.lock().unwrap().clone())

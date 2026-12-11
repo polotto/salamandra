@@ -49,6 +49,10 @@ impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
         keyboard.update_profile(change).map(|_| ())
     }
 
+    fn connected(&self) -> bool {
+        salamandra_hid::k500_interfaces().is_ok_and(|lines| !lines.is_empty())
+    }
+
     fn read_keys(&self) -> Result<Vec<u8>, Error> {
         let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
         let mut keyboard =
