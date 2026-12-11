@@ -175,7 +175,7 @@ precisam do teste com o `k500 info`.
 - Em aberto: onde o oficial grava o código de hardware do efeito (`LedOpt` coluna 2); o byte 13 guarda o índice, não o código.
 
 ### Luz por tecla e modo jogo: formato de gravação (`FUN_0040d3d0`, `FUN_00445830`, `FUN_00445b20`, 10/12/2026)
-Só análise do oficial; nada foi gravado no teclado.
+Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste ao vivo sem efeito" mais abaixo.
 - O oficial **não lê** essas páginas de volta: só conhecemos os comandos de leitura `0x83` (perfil) e `0x84` (teclas).
   O estado de cor por tecla fica no programa. Para ler do teclado seria preciso testar um comando novo (palpite
   `0x88`/`0x89`, não confirmado), então não está feito.
@@ -239,3 +239,12 @@ Só análise do oficial; nada foi gravado no teclado.
   Teclado restaurado byte a byte (`k500 restore-keys`).
 - Falta: decidir se o app edita os 6 atalhos (Win, Esc e setas); as outras 16 extras não têm combinação conhecida.
 
+
+### Luz por tecla: teste ao vivo sem efeito (11/12/2026)
+- Gravei `cmd 9` nas páginas `0xBC` e `0xC0` (buffer de `0x762` bytes, 5 grupos de `0x17A`, planos de `0x7E`, LEDs 0 a `0x7D`; o oficial aceita até `0x83`, que invadiria o plano seguinte, então o teste cobriu quase todas as teclas)
+  com `0xFF` em todos os LEDs (primeiro só o plano R, depois R, G e B), e selecionei o padrão 21 (jogo) pelo byte 13 do perfil,
+  inclusive regravando o perfil. O teclado ficou **todo apagado**: o padrão 21 é aceito, mas os dados gravados não acenderam nada.
+- Conferido no oficial: o formato do buffer, o cabeçalho `09 page 00 40 00 00 00` e as páginas (`GameAddr=0xBC`, padrão do código)
+  batem com o que gravei. Não achei o passo que falta. Suspeitas: um comando de ativação ou de leitura (`0x88`/`0x89`) antes,
+  o código de hardware do efeito (coluna 2 de `LedOpt`, 0 no padrão 21) ou a seleção do grupo (`tc_game_mode1` a `5`).
+- Estado final: padrão 1 e páginas do modo jogo zeradas (o conteúdo de fábrica delas não é legível).
