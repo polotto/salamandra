@@ -62,3 +62,12 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 ## Fora do escopo
 - Atualização de firmware (o oficial não tem).
 - Outros mouses (a arquitetura deve permitir, mas a v1 é só o M901-1).
+
+## Trilha F: teclado K500-B94
+- [x] F.1 luz: padrões, velocidade, brilho e cor
+- [x] F.2 matriz de teclas decodificada e troca de tecla (CLI e aba Teclas)
+- [x] F.3 barra lateral por dispositivo, perfis em abas
+- [ ] F.4 luz por tecla e modo jogo (teclado à mão)
+- [ ] F.5 macros do teclado, mídia e função, camada Fn
+- [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
+- [ ] F.7 rodada de qualidade do layout (margens e alinhamento)

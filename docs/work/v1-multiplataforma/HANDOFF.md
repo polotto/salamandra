@@ -89,3 +89,14 @@ com Svelte 5 (app).
 - Evidência: `teclado-900x600.png` (tamanho mínimo da janela, 900x600, com o IPC simulado).
 - A janela não encolhe abaixo de 900x600; a consulta de contêiner de 460px só vale se a barra lateral mudar.
 - Teste real no teclado e no mouse segue pendente (task I.1).
+
+## Teclado K500-B94 e organização da tela (09 a 11/12/2026, PRs 33 a 51)
+- Feito: luz (22 padrões com nome, velocidade, brilho e cor), troca de tecla por tecla
+  (`k500 keys`, `remap`, `restore-keys`), aba Teclas no app. Remapeamento confirmado no teclado real,
+  em tecla direta e indireta, sem religar. Detalhes em `docs/work/teclado-k500/RE-FINDINGS.md`.
+- Barra lateral agrupada por dispositivo (mouse, teclado, computador), esconde dispositivo
+  desconectado. Perfis do mouse viraram abas no topo da página (PR 51).
+- Pendente, precisa do teclado à mão: luz por tecla e modo jogo (sem comando de leitura, falta a
+  tabela tecla para LED); macros (páginas `0xDC` a `0xE8`); teclas de mídia e função; camada Fn.
+- Pendente, precisa do Mac Air: conferir ao vivo as correções de Hyper e de janela da PR 38.
+- Próximo: rodada de qualidade do layout (margens e alinhamentos fora do lugar).
