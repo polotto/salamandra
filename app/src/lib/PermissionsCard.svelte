@@ -89,6 +89,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    margin-bottom: 4px;
+  }
+  .head h3 {
+    margin: 0;
   }
   ul {
     list-style: none;
@@ -99,9 +103,13 @@
   }
   li {
     display: grid;
-    grid-template-columns: 96px 1fr auto;
+    grid-template-columns: 104px minmax(0, 1fr) 120px;
     gap: 10px;
     align-items: start;
+  }
+  li > button {
+    align-self: start;
+    margin: 0;
   }
   .body {
     display: grid;
@@ -114,6 +122,9 @@
     border-radius: 999px;
     border: 1px solid var(--border);
     text-align: center;
+    box-sizing: border-box;
+    min-width: 104px;
+    white-space: nowrap;
   }
   .state.granted {
     background: color-mix(in srgb, var(--ok) 16%, transparent);

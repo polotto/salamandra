@@ -52,6 +52,7 @@
 </div>
 
 {#if store.draft}
+  <div class="page">
   <div class="rows">
     {#each shortcuts as [s, label]}
       <div class="row">
@@ -70,6 +71,7 @@
       </div>
     {/each}
   </div>
+  </div>
 {/if}
 
 <footer class="bar">
@@ -80,29 +82,29 @@
 
 <style>
   .intro {
-    padding: 10px 24px 0;
+    padding: 10px 0 0;
+    line-height: 1.45;
+    text-wrap: pretty;
   }
   .rows {
-    flex: 1;
-    overflow: auto;
-    margin: 10px 24px;
+    margin: 12px 0;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 10px;
   }
   .row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    align-items: start;
     gap: 10px;
-    padding: 6px 14px;
+    padding: 6px 16px;
     border-bottom: 1px solid var(--border);
   }
   .row:last-child {
     border-bottom: none;
   }
   .name {
-    width: 190px;
+    padding-top: 5px;
   }
   .muted {
     color: var(--muted);

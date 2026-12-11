@@ -41,7 +41,7 @@
   }
 </script>
 
-<span class="picker">
+<span class="kpick">
   <input list={listId} placeholder={t("Nome do app")} aria-label={t("Nome do app")} bind:value />
   <datalist id={listId}>
     {#each apps as name}<option value={name}></option>{/each}
@@ -51,16 +51,18 @@
 </span>
 
 <style>
-  .picker {
+  .kpick {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    flex: 1 1 140px;
+    width: 100%;
     min-width: 0;
   }
   input {
-    flex: 1 1 100px;
+    flex: 1 1 130px;
+    width: 0;
+    text-overflow: ellipsis;
     min-width: 0;
   }
   .warn {

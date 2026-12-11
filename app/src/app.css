@@ -9,7 +9,12 @@
   --accent-text: #ffffff;
   --ok: #1f8a3c;
   --error: #c4291c;
-  --selected: #dcdce0;
+  --selected: #d3d3d9;
+  --disabled-bg: #e3e3e8;
+  --disabled-fg: #56565c;
+  --gutter: max(32px, calc((100% - 1040px) / 2));
+  --bar-h: 56px;
+  --ctl-h: 32px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, sans-serif;
   font-size: 14px;
   color: var(--text);
@@ -27,7 +32,9 @@
     --accent: #e8513c;
     --ok: #4cc26a;
     --error: #ff6b5e;
-    --selected: #333336;
+    --selected: #3e3e43;
+    --disabled-bg: #34343a;
+    --disabled-fg: #b4b4ba;
   }
 }
 
@@ -52,6 +59,13 @@ button {
 button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+button.primary:disabled {
+  opacity: 1;
+  background: var(--disabled-bg);
+  border-color: var(--border);
+  color: var(--disabled-fg);
 }
 
 button.primary {
@@ -91,45 +105,59 @@ select {
   gap: 8px;
   font-weight: 700;
   font-size: 16px;
-  padding: 4px 8px 12px;
+  padding: 4px 16px 12px;
   color: var(--accent);
 }
 
 .section {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text);
-  padding: 14px 8px 6px;
+  color: var(--muted);
+  padding: 14px 16px 6px;
   margin-top: 6px;
   border-top: 1px solid var(--border);
 }
 
 .nodevice {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  padding: 16px 8px;
   margin: 0;
+  border: 1px dashed var(--muted);
+  border-radius: 8px;
 }
+.nodevice::before {
+  content: "\2205";
+  display: block;
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.sidebar > .nodevice { margin-block: 32px; }
 
-/* Os itens ficam recuados sob o título do grupo, com uma linha vertical que os liga a ele. */
+/* Os itens ficam recuados sob o título do grupo; só o item ativo ganha a barra lateral. */
 .item {
   display: flex;
   align-items: center;
   gap: 8px;
   background: none;
   border: none;
-  border-left: 2px solid var(--border);
+  border-left: 3px solid transparent;
   border-radius: 0 6px 6px 0;
   text-align: left;
-  margin-left: 12px;
-  padding: 6px 8px 6px 12px;
+  margin-left: 0;
+  padding: 6px 8px 6px 13px;
 }
 
 .item.selected {
   background: var(--selected);
   border-left-color: var(--accent);
+  font-weight: 600;
 }
 
 .dot {
@@ -158,17 +186,24 @@ select {
 
 .picker {
   margin: 0 8px 8px;
-  width: calc(100% - 16px);
+  width: 100%;
   font-size: 12px;
 }
 
 .lang {
   display: flex;
   gap: 4px;
-  padding: 0 8px;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--bar-h);
+  margin: 0 -8px -12px;
+  padding: 0 24px;
+  border-top: 1px solid var(--muted);
 }
 
 .lang button {
+  min-width: 36px;
+  min-height: var(--ctl-h);
   padding: 2px 8px;
   font-size: 12px;
 }
@@ -182,16 +217,54 @@ select {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  height: 100vh;
+}
+
+/* EIXO ÚNICO DE MARGEM: cabeçalho, abas de perfil, qualquer filho direto de .content e o
+   conteúdo da .bar usam exatamente `padding-inline: var(--gutter)`.
+   Contrato para as views de lib: NÃO somar padding/margin lateral próprio na raiz da view
+   (nada de padding-inline, margin-inline, max-width com margin auto). A raiz da view já
+   recebe o gutter daqui; cartões e listas só preenchem a largura. */
+.content > * {
+  /* !important: o CSS com escopo das views (shorthand `padding: a 0 b`) vence esta regra e zera o eixo. */
+  padding-inline: var(--gutter) !important;
+  box-sizing: border-box;
+}
+
+.content > :is(.light, .keys, .page, .body, .layout, .placeholder, .about) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-top: 8px;
+  padding-bottom: 48px;
+  scroll-padding-bottom: 48px;
+  /* esmaece o fim da área rolável: sinal de que há mais conteúdo */
+  --fade: 28px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+}
+
+.content > :is(.light, .keys) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .page-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 24px 8px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.page-header {
+  flex-wrap: wrap;
 }
 
 .page-header h1 {
+  white-space: nowrap;
   font-size: 20px;
   margin: 0 12px 0 0;
 }
@@ -199,16 +272,21 @@ select {
 .placeholder {
   flex: 1;
   overflow: auto;
-  padding: 8px 24px;
 }
 
 .bar {
+  flex: none;
+  margin-top: auto;
+  box-shadow: 0 -4px 10px -6px rgba(0, 0, 0, 0.25);
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
+  box-sizing: border-box;
+  min-height: var(--bar-h);
+  padding-block: 10px;
+  border-top: 1px solid var(--muted);
+  background: var(--sidebar);
 }
 
 .status {
@@ -241,7 +319,6 @@ select {
 }
 
 .about {
-  padding: 8px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -292,7 +369,7 @@ a {
 
 .untested {
   margin: 0;
-  padding: 8px 24px;
+  padding-block: 8px;
   background: var(--warn-bg, rgba(255, 170, 0, 0.14));
   border-bottom: 1px solid var(--warn, #d98e00);
   font-size: 13px;
@@ -306,20 +383,38 @@ a {
 
 .ptabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid var(--border, #3a3a3a);
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  padding-bottom: 4px;
 }
 .ptabs button {
   display: flex;
   align-items: center;
   gap: 6px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 14px;
+  background: var(--panel);
 }
 .ptabs button.on {
-  border-bottom-color: var(--accent, #4c8dff);
+  border-color: var(--accent);
+  background: var(--selected);
   font-weight: 600;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.page-header .grow {
+  flex: 1 1 0;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  margin-left: 0;
+}
+.content > .layout {
+  padding-bottom: 16px;
 }

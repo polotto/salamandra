@@ -184,15 +184,18 @@
           {row === null ? t("Gravar teclado") : t("Gravar depois da linha selecionada")}
         </button>
       {/if}
+      <div class="radios">
       <label class="opt"><input type="radio" bind:group={delayMode} value="record" />{t("Gravar o tempo real entre as ações")}</label>
       <label class="opt">
         <input type="radio" bind:group={delayMode} value="default" />{t("Atraso padrão")}
         <input class="num" type="number" min="10" max={MAX_DELAY} step="10" bind:value={defaultDelay} /> ms
       </label>
       <label class="opt"><input type="radio" bind:group={delayMode} value="none" />{t("Sem atraso")}</label>
+      </div>
     </div>
 
     <div class="toolbar">
+      <div class="group">
       <select bind:value={mouseButton}>
         <option value="Left">{t("Botão esquerdo")}</option>
         <option value="Right">{t("Botão direito")}</option>
@@ -206,7 +209,8 @@
       <button disabled={recording} onclick={() => insert([{ type: "MouseDown", value: mouseButton }])}>{t("Apertar")}</button>
       <button disabled={recording} onclick={() => insert([{ type: "MouseUp", value: mouseButton }])}>{t("Soltar")}</button>
       <button disabled={recording} onclick={() => insert([{ type: "Delay", value: defaultDelay }])}>+ {t("Atraso")}</button>
-      <span class="sep"></span>
+      </div>
+      <div class="group">
       <button disabled={recording || row === null} onclick={() => move(-1)}>{t("Subir")}</button>
       <button disabled={recording || row === null} onclick={() => move(1)}>{t("Descer")}</button>
       <button disabled={recording || row === null} onclick={() => copy()}>{t("Copiar")}</button>
@@ -214,6 +218,7 @@
       <button disabled={recording || clipboard.length === 0} onclick={() => insert(clone(clipboard))}>{t("Colar")}</button>
       <button disabled={recording || row === null} onclick={remove}>{t("Apagar")}</button>
       <button disabled={recording || events.length === 0} onclick={() => ((events = []), (row = null))}>{t("Limpar")}</button>
+      </div>
     </div>
 
     <div class="card rows">
@@ -241,13 +246,14 @@
       {/each}
     </div>
 
-    <footer class="bar">
-      <span class="status selectable">{app.error ?? app.message ?? ""}</span>
-      <button disabled={!dirty || recording} onclick={() => select(selected)}>{t("Descartar")}</button>
-      <button class="primary" disabled={!dirty || recording || app.busy} onclick={save}>{t("Gravar no mouse")}</button>
-    </footer>
   </section>
 </div>
+
+<footer class="bar">
+  <span class="status selectable">{app.error ?? app.message ?? ""}</span>
+  <button disabled={!dirty || recording} onclick={() => select(selected)}>{t("Descartar")}</button>
+  <button class="primary" disabled={!dirty || recording || app.busy} onclick={save}>{t("Gravar no mouse")}</button>
+</footer>
 
 <style>
   .layout {
@@ -259,7 +265,7 @@
     width: 210px;
     border-right: 1px solid var(--border);
     overflow: auto;
-    padding: 8px;
+    padding: 8px 8px 8px 0;
   }
   .macro {
     display: flex;
@@ -285,6 +291,7 @@
     min-width: 18px;
   }
   .editor {
+    padding-left: 16px;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -294,7 +301,7 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 12px 24px 0;
+    padding: 12px 0 0;
   }
   .name {
     display: flex;
@@ -305,16 +312,23 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 10px;
-    margin: 10px 24px 0;
-    padding: 10px 14px;
+    margin: 10px 0 0;
+    padding: 12px 16px;
   }
   .options {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
+    gap: 10px 14px;
+  }
+  .radios {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
   }
   .opt {
+    white-space: nowrap;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -329,23 +343,35 @@
   .toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 10px 24px 0;
+    gap: 6px 8px;
+    padding: 10px 0 0;
   }
-  .sep {
-    width: 12px;
+  .toolbar button {
+    padding-inline: 5px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .opt input[type="radio"] {
+    flex: none;
+  }
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
   }
   .rows {
     flex: 1;
+    min-height: 0;
     overflow: auto;
     margin-bottom: 10px;
-    padding: 4px;
+    padding: 4px 0 12px;
   }
   .row {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 4px 10px;
+    padding: 0 10px;
+    min-height: 34px;
     border-radius: 6px;
     cursor: pointer;
   }
@@ -353,7 +379,11 @@
     background: var(--selected);
   }
   .what {
-    flex: 1;
+    flex: 0 1 auto;
+    min-width: 170px;
+  }
+  .row .n {
+    min-width: 24px;
   }
   .num {
     width: 80px;

@@ -187,7 +187,7 @@
   .page {
     flex: 1;
     overflow: auto;
-    padding: 8px 24px 16px;
+    padding: 8px 0 16px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -225,10 +225,13 @@
     color: var(--error);
   }
   .fields {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 12px;
+  }
+  .fields .field:last-child {
+    grid-column: 1 / -1;
   }
   .field {
     display: flex;
@@ -254,8 +257,8 @@
   .cols,
   .binding {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 28px;
-    gap: 4px 10px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 28px;
+    gap: 4px 16px;
   }
   .cols {
     position: sticky;
@@ -288,6 +291,12 @@
     min-width: 0;
     max-width: 100%;
   }
+  .line:not(.trigger) :global(select) {
+    width: 100%;
+  }
+  .trigger :global(.kpick) {
+    flex-basis: 100%;
+  }
   .remove {
     padding: 0;
     width: 28px;
@@ -300,7 +309,7 @@
     border-color: var(--error);
   }
   /* Janela estreita: um bloco por atalho, com o nome de cada parte. */
-  @container (max-width: 460px) {
+  @container (max-width: 560px) {
     .cols {
       display: none;
     }

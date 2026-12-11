@@ -231,15 +231,21 @@
   .tabs {
     display: flex;
     gap: 4px;
-    padding: 0 24px 8px;
-    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    background: linear-gradient(var(--border), var(--border)) 0 100% / 100% 1px no-repeat content-box;
+    background-origin: content-box;
   }
   .tabs button {
     border: none;
     background: none;
-    border-bottom: 2px solid transparent;
+    border-bottom: 3px solid transparent;
     border-radius: 0;
-    padding: 6px 12px;
+    padding: 10px 16px;
+    border-bottom-width: 3px;
+    margin-bottom: -9px;
+  }
+  .tabs button:first-child {
+    padding-left: 0;
   }
   .tabs button.on {
     border-bottom-color: var(--accent);
@@ -248,7 +254,7 @@
   .body {
     flex: 1;
     overflow: auto;
-    padding: 16px 24px;
+    padding: 16px 0 32px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -258,6 +264,8 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 12px 16px;
+    width: 100%;
+    box-sizing: border-box;
   }
   h3 {
     margin: 0 0 10px;
@@ -285,10 +293,30 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 6px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .row > input[type="range"] {
+    flex: 1;
+    min-width: 120px;
+    max-width: 360px;
+  }
+  .card > .hint {
+    margin-top: 0;
   }
   .value {
     color: var(--muted);
+  }
+  .body > .hint {
+    margin: 0;
+  }
+  .row .check input[type="color"] {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+  }
+  .row:has(.swatch) {
+    gap: 14px;
   }
   .hint {
     color: var(--muted);
@@ -299,11 +327,17 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 4px;
+    padding: 6px 16px;
+    margin: 0 -16px;
     border-radius: 6px;
+    border: 0;
   }
   .dpi-row.active {
     background: var(--selected);
+  }
+  .dpi-row .check:first-of-type {
+    width: 84px;
+    flex-shrink: 0;
   }
   .dpi-row input[type="range"] {
     flex: 1;
@@ -323,6 +357,7 @@
     height: 26px;
     border-radius: 50%;
     padding: 0;
+    flex-shrink: 0;
   }
   .swatch.on {
     outline: 2px solid var(--accent);

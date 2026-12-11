@@ -87,7 +87,8 @@
   }
 </script>
 
-<select aria-label={label} value={kindOf(action)} onchange={(e) => setKind(e.currentTarget.value as Kind)}>
+<div class="editor">
+<select class="kind" aria-label={label} value={kindOf(action)} onchange={(e) => setKind(e.currentTarget.value as Kind)}>
   {#each kinds as [k, kl]}<option value={k}>{t(kl)}</option>{/each}
   {#if action?.type === "Sequence"}<option value="Sequence">{t("Sequência (edite no arquivo)")}</option>{/if}
 </select>
@@ -120,18 +121,35 @@
 {:else if action?.type === "Hyper"}
   <span class="hint">{t("Hyper segura as quatro teclas enquanto o botão está apertado.")}</span>
 {/if}
+</div>
 
 <style>
+  .editor {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+  .kind {
+    width: 100%;
+  }
   .args {
     display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
   }
   .field {
-    flex: 1;
-    min-width: 160px;
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  .editor > :global(.field) {
+    width: 100%;
   }
   .hint {
     color: var(--muted);
