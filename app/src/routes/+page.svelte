@@ -11,6 +11,7 @@
   import KeyboardLightView from "$lib/KeyboardLightView.svelte";
   import KeyboardKeysView from "$lib/KeyboardKeysView.svelte";
   import KeyboardMacrosView from "$lib/KeyboardMacrosView.svelte";
+  import KeyboardGameLightView from "$lib/KeyboardGameLightView.svelte";
   import PermissionsCard from "$lib/PermissionsCard.svelte";
   import { installNativeFeel } from "$lib/nativeFeel";
   import "../app.css";
@@ -69,7 +70,7 @@
   const showMouse = $derived(
     app.connected || app.page.kind === "profile" || app.page.kind === "macros" || app.page.kind === "actions",
   );
-  const showKeyboard = $derived(app.keyboardConnected || app.page.kind === "light" || app.page.kind === "keys" || app.page.kind === "kbmacros");
+  const showKeyboard = $derived(app.keyboardConnected || app.page.kind === "light" || app.page.kind === "keys" || app.page.kind === "kbmacros" || app.page.kind === "kbgame");
   const pending = $derived(app.macroDirty || app.edited.some((_, p) => app.isDirty(p)));
   const rgb = (c: [number, number, number]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
 </script>
@@ -118,6 +119,9 @@
       </button>
       <button class="item" class:selected={app.page.kind === "keys"} onclick={() => (app.page = { kind: "keys" })}>
         {t("Teclas")}
+      </button>
+      <button class="item" class:selected={app.page.kind === "kbgame"} onclick={() => (app.page = { kind: "kbgame" })}>
+        {t("Luz por tecla")}
       </button>
       <button class="item" class:selected={app.page.kind === "kbmacros"} onclick={() => (app.page = { kind: "kbmacros" })}>
         {t("Macros")}
@@ -205,6 +209,9 @@
     {:else if app.page.kind === "keys"}
       <header class="page-header"><h1>{t("Teclas do teclado K500")}</h1></header>
       <KeyboardKeysView />
+    {:else if app.page.kind === "kbgame"}
+      <header class="page-header"><h1>{t("Luz por tecla do teclado K500")}</h1></header>
+      <KeyboardGameLightView />
     {:else if app.page.kind === "kbmacros"}
       <header class="page-header"><h1>{t("Macros do teclado K500")}</h1></header>
       <KeyboardMacrosView />

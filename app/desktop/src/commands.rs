@@ -7,7 +7,7 @@ use salamandra_driver_redragon::events::Os;
 use salamandra_driver_redragon::keyboard::{Keyboard, KeyboardConfig};
 use salamandra_driver_redragon::Error;
 use salamandra_usecases::ports::{Files, MouseGateway};
-use salamandra_usecases::{Configurator, Keys, Lighting, Settings};
+use salamandra_usecases::{Configurator, GameLight, Keys, Lighting, Settings};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -22,6 +22,7 @@ pub struct Backend<G: MouseGateway, F: Files + Clone> {
     pub keyboard: Arc<Mutex<Keyboard>>,
     light: Lighting,
     keys: Keys,
+    game_light: GameLight<F>,
 }
 
 impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
@@ -35,6 +36,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
         let keyboard = Keyboard::new(settings.keyboard().value, Os::current());
         Self {
             configurator: Configurator::new(gateway),
+            game_light: GameLight::new(keyboard_gateway.clone(), files.clone()),
             files,
             settings,
             actions: Arc::new(RwLock::new(actions)),
@@ -104,6 +106,15 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
             )?),
             "keyboard_connected" => out(self.keys.connected()),
             "keyboard_keys" => out(self.keys.state()?),
+            "keyboard_game_light" => out(self.game_light.state()?),
+            "set_keyboard_game_key" => out(self.game_light.set_key(
+                arg(args, "group")?,
+                arg(args, "led")?,
+                arg::<String>(args, "color")?.as_str(),
+            )?),
+            "fill_keyboard_game_group" => out(self
+                .game_light
+                .fill(arg(args, "group")?, arg::<String>(args, "color")?.as_str())?),
             "keyboard_macros" => out(self.keys.macros()?),
             "set_keyboard_macro" => out(self.keys.set_macro(
                 arg(args, "slot")?,

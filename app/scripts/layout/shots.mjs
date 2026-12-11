@@ -17,7 +17,7 @@ const CHROME = ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", 
 // nome, tela da barra lateral, aba interna, vazio?
 const screens = [
   ["perfil-geral", "Perfis", "Geral"], ["perfil-dpi", "Perfis", "DPI"], ["perfil-luz", "Perfis", "Luz"], ["perfil-botoes", "Perfis", "Botões"],
-  ["macros", "Macros"], ["macros-teclado", "Macros#2"], ["acoes", "Ações"], ["luz-teclado", "Luz"], ["teclas", "Teclas"],
+  ["macros", "Macros"], ["macros-teclado", "Macros#2"], ["acoes", "Ações"], ["luz-teclado", "Luz"], ["teclas", "Teclas"], ["luz-por-tecla", "Luz por tecla"],
   ["atalhos-globais", "Atalhos globais"], ["sobre", "Sobre"], ["vazio", null, null, true],
 ];
 

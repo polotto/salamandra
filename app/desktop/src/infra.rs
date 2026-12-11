@@ -83,6 +83,13 @@ impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
             .collect()
     }
 
+    fn set_game_light(&self, groups: &[Vec<[u8; 3]>]) -> Result<(), Error> {
+        let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut keyboard =
+            salamandra_driver_k500::Keyboard::new(salamandra_hid::K500Transport::open()?);
+        keyboard.set_game_light(groups)
+    }
+
     fn set_macro(
         &self,
         buffer: usize,

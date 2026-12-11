@@ -241,3 +241,8 @@ export interface LightState {
   brightness_min: number;
   brightness_max: number;
 }
+
+/** Cores por tecla dos modos de jogo: `groups[modo][led]` em `rrggbb`. */
+export interface GameLightState {
+  groups: string[][];
+}

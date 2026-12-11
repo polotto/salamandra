@@ -36,6 +36,10 @@ pub trait KeyboardGateway {
     fn read_macro_pages(&self) -> Result<Vec<Vec<u8>>, Error> {
         Err(Error::Invalid("macros não suportadas".into()))
     }
+    /// Grava as cores por tecla dos 5 modos de jogo (Fn + 1 a 5). Não dá para ler nem conferir.
+    fn set_game_light(&self, _groups: &[Vec<[u8; 3]>]) -> Result<(), Error> {
+        Err(Error::Invalid("luz por tecla não suportada".into()))
+    }
     /// Grava a macro no buffer `buffer` (0 a 31), com as proteções do driver.
     fn set_macro(
         &self,
