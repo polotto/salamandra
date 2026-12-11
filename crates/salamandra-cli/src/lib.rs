@@ -1479,7 +1479,7 @@ mod k500_tests {
 
     #[test]
     fn macro_set_writes_one_buffer_and_macro_key_points_a_key_at_it() {
-        let (t, kb) = shared();
+        let (t, _) = shared();
         let text = k500_macro_set(t, "9", &["--repeat", "2", "ctrl+a"]).unwrap_err();
         assert!(
             text.to_string().contains("tecla"),
