@@ -49,6 +49,16 @@ impl salamandra_usecases::ports::KeyboardGateway for HidKeyboard {
         keyboard.update_profile(change).map(|_| ())
     }
 
+    fn connected(&self) -> bool {
+        match salamandra_hid::k500_interfaces() {
+            Ok(lines) => !lines.is_empty(),
+            Err(e) => {
+                eprintln!("k500: não deu para listar as interfaces USB: {e}");
+                false
+            }
+        }
+    }
+
     fn read_keys(&self) -> Result<Vec<u8>, Error> {
         let _turn = self.busy.lock().unwrap_or_else(|e| e.into_inner());
         let mut keyboard =

@@ -39,6 +39,11 @@ impl Keys {
         Self { gateway }
     }
 
+    /// O teclado está ligado (só olha as interfaces USB).
+    pub fn connected(&self) -> bool {
+        self.gateway.connected()
+    }
+
     pub fn state(&self) -> Result<KeysState, Error> {
         describe(&self.gateway.read_keys()?)
     }
@@ -85,7 +90,7 @@ mod tests {
 
     use super::*;
 
-    struct Fake(Mutex<Vec<u8>>);
+    struct Fake(Mutex<Vec<u8>>, bool);
 
     impl KeyboardGateway for Fake {
         fn read_profile(&self) -> Result<Vec<u8>, Error> {
@@ -93,6 +98,9 @@ mod tests {
         }
         fn update_profile(&self, _: crate::ports::ProfileChange) -> Result<(), Error> {
             Err(Error::Invalid("sem perfil neste teste".into()))
+        }
+        fn connected(&self) -> bool {
+            self.1
         }
         fn read_keys(&self) -> Result<Vec<u8>, Error> {
             Ok(self.0.lock().unwrap().clone())
@@ -110,7 +118,7 @@ mod tests {
             m[i * 4 + 3] = 0x04 + (i % 20) as u8;
         }
         m[4 * 4..4 * 4 + 4].copy_from_slice(&[4, 0, 0, 0xEA]); // mídia
-        let fake = Arc::new(Fake(Mutex::new(m)));
+        let fake = Arc::new(Fake(Mutex::new(m), true));
         (Keys::new(fake.clone()), fake)
     }
 
@@ -123,6 +131,14 @@ mod tests {
         assert!(!state.keys[4].editable, "mídia não se troca");
         assert!(state.choices.iter().any(|c| c.name == "f5"));
         assert!(state.choices.iter().any(|c| c.name == "lshift"));
+    }
+
+    #[test]
+    fn connected_follows_the_gateway() {
+        let (_, _) = keys();
+        let off = Keys::new(Arc::new(Fake(Mutex::new(vec![]), false)));
+        assert!(!off.connected());
+        assert!(keys().0.connected());
     }
 
     #[test]

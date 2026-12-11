@@ -38,5 +38,6 @@ export const onKeyboardError = (fn: (message: string) => void) => listen<string>
 export const keyboardLight = () => invoke<LightState>("keyboard_light");
 export const setKeyboardLight = (pattern: number, speed: number | null, brightness: number | null, color: number | null) =>
   invoke<LightState>("set_keyboard_light", { pattern, speed, brightness, color });
+export const keyboardConnected = () => invoke<boolean>("keyboard_connected");
 export const keyboardKeys = () => invoke<KeysState>("keyboard_keys");
 export const setKeyboardKey = (index: number, usage: number) => invoke<KeysState>("set_keyboard_key", { index, usage });

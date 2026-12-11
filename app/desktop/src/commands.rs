@@ -102,6 +102,7 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 arg(args, "brightness")?,
                 arg(args, "color")?,
             )?),
+            "keyboard_connected" => out(self.keys.connected()),
             "keyboard_keys" => out(self.keys.state()?),
             "set_keyboard_key" => out(self.keys.set(arg(args, "index")?, arg(args, "usage")?)?),
             "autostart_enabled" => out(crate::autostart::is_enabled()),

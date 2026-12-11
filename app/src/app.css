@@ -102,6 +102,13 @@ select {
   padding: 10px 8px 4px;
 }
 
+.nodevice {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px;
+  margin: 0;
+}
+
 .item {
   display: flex;
   align-items: center;
