@@ -24,7 +24,7 @@ uso: salamandra <comando>
   k500 set-byte <índice> <hex>         GRAVA um byte do perfil (lê, troca 1 byte, regrava e confere)
   k500 restore <pasta>                 GRAVA de volta o perfil salvo por k500 dump
   k500 keys                            lista a função de cada tecla da matriz (só leitura)
-  k500 remap <índice> <tecla>          GRAVA uma tecla da matriz (ex.: remap 1 f5; só tecla comum ou modificador)
+  k500 remap <índice> <tecla>          GRAVA uma tecla da matriz (ex.: remap 1 f5 ou remap 1 media:play; tecla comum, modificador ou mídia)
   k500 restore-keys <pasta>            GRAVA de volta a matriz salva por k500 dump
   k500 dump <pasta>                    salva as páginas brutas (perfil e teclas) em arquivos, só leitura
   k500 info                            lê (sem gravar) a assinatura e as páginas do teclado K500-B94
