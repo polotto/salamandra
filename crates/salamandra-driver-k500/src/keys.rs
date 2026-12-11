@@ -180,8 +180,9 @@ pub fn parse_usage(text: &str) -> Result<u8, Error> {
         .ok_or_else(|| Error::Invalid(format!("tecla desconhecida: {text}")))
 }
 
-/// Usos de consumidor (mídia) padrão do HID. Só 0xE9 e 0xEA foram vistos no teclado real;
-/// os outros seguem a tabela de uso de consumidor e faltam conferir ao vivo.
+/// Usos de consumidor (mídia) padrão do HID. Confirmados no teclado real (11/12/2026): 0xCD (play) e 0xE2 (mute)
+/// gravados e testados ao vivo; 0xE9 e 0xEA lidos de fábrica. Os outros seguem a tabela de
+/// uso de consumidor e faltam conferir.
 pub const MEDIA: &[(u16, &str)] = &[
     (0x00CD, "play"),
     (0x00B7, "stop"),
