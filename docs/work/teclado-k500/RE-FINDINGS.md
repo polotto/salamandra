@@ -254,3 +254,13 @@ Só análise do oficial, até o teste ao vivo da seção "Luz por tecla: teste a
   e padrão 13, a luz mostrou o efeito "wave" normal. Ou seja, o byte 12 muda o comportamento (modo jogo ligado), mas os dados
   gravados em `0xBC`/`0xC0` não aparecem. Ainda falta: seleção do grupo de cor (`DefGameGpIndex`, `GameGpMask`) e o estado de `0xB8`.
 - Estado final: byte 12 = 0, padrão 1, byte 15 = 1, páginas do modo jogo zeradas.
+
+### Luz por tecla: o que `FUN_00442710` (carrega o estado do perfil) mostra (11/12/2026)
+Nota: `FUN_*` e `DAT_*` são endereços do `KeyboardDrv.exe` do oficial, analisado no Ghidra.
+- O modo atual vem do byte 13 do dump (`DAT_005e1671`). O byte 14 recebe `DefGameGpIndex` (padrão 0) somado a uma base (`DAT_005e166c`,
+  valor não resolvido). Hipótese: o byte 14 junta brilho e/ou grupo de cor do modo jogo (de 0 a 4, `GaoshouGroupNum=5`); não está demonstrado.
+  O perfil lido do teclado real (bytes 12 a 15 do `k500 info`, 11/12/2026) é `00 01 23 01`.
+- As cores por tecla de cada grupo (`GaoshouKey[grupo][tecla]`) ficam só no programa; cada tecla tem um índice de cor (0 a 8) ou a cor
+  padrão `DAT_005e1664`. Teclas sem entrada ficam em zero no buffer.
+- Não achei nenhum passo extra de ativação. Hipóteses restantes: conteúdo exato do buffer ou um comando de leitura/ativação
+  desconhecido. Sem o teclado reagir, não há como validar por tentativa; o caminho é capturar o tráfego USB do oficial no Windows.
