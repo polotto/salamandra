@@ -87,6 +87,10 @@ const measure = () => {
 };
 
 mkdirSync(OUT, { recursive: true });
+if (!CHROME) {
+  console.error("Chrome não encontrado (Google Chrome, google-chrome ou chromium). Instale um deles.");
+  process.exit(2);
+}
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 const report = [];
 let count = 0;
