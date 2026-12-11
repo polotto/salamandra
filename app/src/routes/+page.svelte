@@ -172,8 +172,10 @@
           <button disabled={app.busy} onclick={() => app.activate(p)}>{t("Ativar")}</button>
         {/if}
         <span class="grow"></span>
-        <button disabled={app.busy} onclick={() => app.importProfile(p)}>{t("Carregar arquivo")}</button>
-        <button disabled={app.busy} onclick={() => app.exportProfile(p)}>{t("Salvar em arquivo")}</button>
+        <span class="file-actions">
+          <button disabled={app.busy} onclick={() => app.importProfile(p)}>{t("Carregar arquivo")}</button>
+          <button disabled={app.busy} onclick={() => app.exportProfile(p)}>{t("Salvar em arquivo")}</button>
+        </span>
       </header>
       <ProfileEditor bind:profile={app.edited[p]} />
       <footer class="bar">

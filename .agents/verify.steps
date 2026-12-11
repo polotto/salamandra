@@ -3,3 +3,4 @@ unit: cargo test --workspace
 lint: cargo clippy --workspace --all-targets -- -D warnings
 fmt: cargo fmt --all --check
 front: cd app && npm run check && node scripts/check-i18n.mjs && npm run build
+layout: if test -e "/Applications/Google Chrome.app" || command -v google-chrome >/dev/null || command -v chromium >/dev/null; then cd app && node scripts/layout/shots.mjs; else echo "sem Chrome: layout não medido"; fi

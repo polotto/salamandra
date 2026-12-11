@@ -99,4 +99,5 @@ com Svelte 5 (app).
 - Pendente, precisa do teclado à mão: luz por tecla e modo jogo (sem comando de leitura, falta a
   tabela tecla para LED); macros (páginas `0xDC` a `0xE8`); teclas de mídia e função; camada Fn.
 - Pendente, precisa do Mac Air: conferir ao vivo as correções de Hyper e de janela da PR 38.
-- Próximo: rodada de qualidade do layout (margens e alinhamentos fora do lugar).
+- Layout: eixo único de margem (`--gutter`), rodapé fixo e capturas por `app/scripts/layout/shots.mjs` (0 achados).
+- Evidência do layout (11/12/2026): `node app/scripts/layout/shots.mjs` gera 44 capturas (11 telas, claro e escuro, 900x600 e 1400x900) e `report.json`; resultado 0 achados. Roda no `verify` quando há Chrome.

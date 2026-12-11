@@ -124,6 +124,7 @@
         {#if action.type === "Raw"}<option value="Raw">{t("Código desconhecido")}</option>{/if}
       </select>
 
+      <div class="params">
       {#if action.type === "Key"}
         <KeyPicker bind:value={action.value} options={keyOptions} fromEvent={keyFromEvent} />
       {:else if action.type === "Combo"}
@@ -182,6 +183,7 @@
       {:else if action.type === "Raw"}
         <code class="muted">{action.value.map((b) => b.toString(16).padStart(2, "0")).join(" ")}</code>
       {/if}
+      </div>
     </div>
    {/if}
   {/each}
@@ -193,8 +195,24 @@
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 6px 16px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .params {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .button-row select {
+    width: 170px;
+    flex-shrink: 0;
   }
   .button-row {
+    min-height: 44px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 8px;

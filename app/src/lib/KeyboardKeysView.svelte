@@ -63,6 +63,7 @@
             class="key"
             class:selected={selected === k.index}
             class:locked={!k.editable}
+            class:wide={k.name.length > 6}
             disabled={busy}
             onclick={() => pick(k.index)}
           >
@@ -101,15 +102,26 @@
   .keys {
     display: grid;
     gap: 16px;
-    padding: 0 0 16px;
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    grid-auto-flow: dense;
     gap: 6px;
+    padding-bottom: 16px;
+  }
+  .key {
+    height: 32px;
+  }
+  .key.wide {
+    grid-column: span 2;
   }
   .key {
     text-align: center;
+    white-space: nowrap;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .key.selected {
     outline: 2px solid var(--accent, #4c8dff);
@@ -121,6 +133,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 12px;
+  }
+  .card {
+    display: grid;
+    gap: 12px;
+  }
+  .card > p {
+    margin: 0;
   }
 </style>

@@ -67,7 +67,7 @@
   const known = $derived(options.some(([v]) => v === value));
 </script>
 
-<span class="picker">
+<span class="kpick">
   <select aria-label={label} bind:value disabled={recording}>
     {#if !known}<option {value}>{value === "" ? t("Escolha uma tecla") : String(value)}</option>{/if}
     {#each options as [v, text]}<option value={v}>{text}</option>{/each}
@@ -79,7 +79,7 @@
 </span>
 
 <style>
-  .picker {
+  .kpick {
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;

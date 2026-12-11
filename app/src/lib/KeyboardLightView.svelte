@@ -45,7 +45,7 @@
     if (settings) {
       speed = Math.max(settings.speed, light!.speed_min);
       brightness = settings.brightness;
-    color = settings.color;
+      color = settings.color;
     }
   }
 
@@ -156,11 +156,18 @@
   .light {
     display: grid;
     gap: 16px;
-    padding: 0 0 16px;
+  }
+  .card {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+  }
+  .card > :global(*) {
+    margin: 0;
   }
   .patterns {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 8px;
   }
   .pattern {
@@ -171,6 +178,7 @@
   }
   .pattern.selected {
     outline: 2px solid var(--accent, #4c8dff);
+    outline-offset: -2px;
   }
   .pattern.active .num {
     font-weight: 700;
@@ -180,14 +188,20 @@
     min-width: 1.4em;
   }
   .colors {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 8px;
+  }
+  .colors > span {
+    grid-column: 1 / -1;
   }
   .slider {
     display: grid;
-    gap: 4px;
-    margin-bottom: 12px;
+    gap: 6px;
+    width: 100%;
+  }
+  .slider input {
+    width: 100%;
+    margin: 0;
   }
 </style>
