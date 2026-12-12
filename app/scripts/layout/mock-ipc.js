@@ -32,7 +32,7 @@
   });
   const dpi_values = Array.from({ length: 128 }, (_, i) => 100 + i * 100);
   const model = {
-    id: "redragon-m901", name: "Redragon M901-1 Perdition 2", vendor_id: 0x04d9, product_id: 0xfc40,
+    id: "m901-1", name: "Redragon M901-1 Perdition 2", vendor_id: 0x04d9, product_id: 0xfc40,
     release: 0x0100, tested: true, source: "software oficial", buttons: Array.from({ length: 20 }, (_, i) => i),
     dpi_values, macro_slots: 15,
     led_modes: ["Off", "Steady", "Breathing", "Cycle", "Rainbow"],
@@ -130,7 +130,7 @@
     keyboard_macros: () => kbMacros.map((m) => clone(m)),
     set_keyboard_macro: (a) => { kbMacros[a.slot - 1] = { slot: a.slot, repeat: a.repeat, steps: a.steps, supported: true, names: [] }; return kbMacros.map((m) => clone(m)); },
     keyboard_model: () => "k500-b94",
-    device_layout: () => clone(window.__LAYOUT),
+    device_layout: (a) => clone(a.id === "m901-1" ? window.__MOUSE_LAYOUT : window.__LAYOUT),
     keyboard_game_light: () => clone(gameLight),
     set_keyboard_game_key: (a) => { gameLight.groups[a.group][a.led] = a.color.replace("#", ""); return clone(gameLight); },
     fill_keyboard_game_group: (a) => { gameLight.groups[a.group] = Array(126).fill(a.color.replace("#", "")); return clone(gameLight); },

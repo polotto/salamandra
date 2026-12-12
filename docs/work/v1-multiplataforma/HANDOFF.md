@@ -8,6 +8,7 @@ rodando em Windows, Linux e macOS. Rust (núcleo, HID, serviço, CLI) + wry/tao
 com Svelte 5 (app).
 
 ## Estado atual
+- desenhos de dispositivo são dado do driver (`layouts/*.json`, `device_layout`): K500-B94 (teclas, camada Fn) e M901-1 (botões, aba Botões); F.12 (gravar Fn/macro por tecla) espera teste do dono no teclado
 - branch: `main`, tudo commitado e enviado (fluxo: commit e push a cada task)
 - repo público em https://github.com/polotto/salamandra, com README de compatibilidade e CONTRIBUTING
 - concluído: Trilha 0, A.1 a A.7, C.1 a C.6

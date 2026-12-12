@@ -10,6 +10,7 @@ pub mod events;
 pub mod fake;
 pub mod keyboard;
 pub mod keys;
+pub mod layout;
 pub mod macros;
 pub mod map;
 pub mod model;

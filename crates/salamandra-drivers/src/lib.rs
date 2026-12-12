@@ -23,6 +23,10 @@ pub fn layout(id: &str) -> Option<&'static str> {
     if let Some(json) = salamandra_driver_k500::layout::find(id) {
         return Some(json);
     }
+    #[cfg(feature = "redragon")]
+    if let Some(json) = salamandra_driver_redragon::layout::find(id) {
+        return Some(json);
+    }
     None
 }
 
@@ -40,6 +44,7 @@ mod tests {
     #[test]
     fn finds_a_layout_through_the_drivers() {
         assert!(layout("k500-b94").is_some());
+        assert!(layout("m901-1").is_some());
         assert!(layout("nada").is_none());
     }
 

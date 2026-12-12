@@ -5,7 +5,9 @@
   import { t } from "./i18n.svelte";
   import KeyPicker from "./KeyPicker.svelte";
   import MacroPicker from "./MacroPicker.svelte";
-  import { macroNames } from "./api";
+  import { deviceLayout, macroNames } from "./api";
+  import KeyboardLayout from "./KeyboardLayout.svelte";
+  import type { DeviceLayout } from "./types";
   import ModifierChecks from "./ModifierChecks.svelte";
   import { hidLabel, hidNameFromEvent, metaName } from "./hostKeys";
   import { keys } from "./keys.svelte";
@@ -113,6 +115,23 @@
     a.value.target = kind === "Key" ? { type: "Key", value: 0x04 } : ({ type: kind } as FireTarget);
   }
 
+  // Desenho do mouse (vem do driver, `device_layout`); modelo sem desenho fica só com a lista.
+  let layout = $state<DeviceLayout | null>(null);
+  let picked = $state<number | null>(null);
+  $effect(() => {
+    const id = app.model?.id;
+    layout = null;
+    if (id) deviceLayout(id).then((l) => (layout = l)).catch(() => (layout = null));
+  });
+  const SHORT: Record<string, string> = {
+    LeftClick: "Esq", RightClick: "Dir", MiddleClick: "Rod", Back: "Vlt", Forward: "Avn", Key: "Tcl",
+    Combo: "Cmb", Media: "Mid", Shortcut: "Atl", Special: "Fun", Macro: "Mac", Fire: "Tiro", Disabled: "Off",
+  };
+  function pick(i: number) {
+    picked = i;
+    document.getElementById(`btn-${i}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
   const present = $derived(app.model?.buttons ?? buttons.map((_, i) => i));
   const hasLeftClick = $derived(buttons.some((b, i) => present.includes(i) && b.type === "LeftClick"));
 </script>
@@ -121,10 +140,24 @@
   <p class="warning">{t("Pelo menos um botão precisa ficar com o clique esquerdo. O mouse não grava sem isso.")}</p>
 {/if}
 
+{#if layout}
+  <div class="card">
+    <p class="muted">{t("Escolha um botão no desenho para ver e trocar a função dele.")}</p>
+    <KeyboardLayout
+      {layout}
+      maxWidth={480}
+      title={t("Botões do mouse")}
+      selected={picked}
+      label={(m) => t(SHORT[buttons[m]?.type ?? ""] ?? "")}
+      onpick={(m) => pick(m)}
+    />
+  </div>
+{/if}
+
 <div class="card">
   {#each buttons as action, i}
    {#if present.includes(i)}
-    <div class="button-row">
+    <div class="button-row" id={`btn-${i}`} class:picked={picked === i}>
       <span class="name">{t(names[i])}</span>
       <select
         value={action.type}
@@ -252,5 +285,9 @@
   .warning {
     color: var(--error);
     margin: 0;
+  }
+  .button-row.picked {
+    outline: 2px solid var(--accent, #4c8dff);
+    border-radius: 6px;
   }
 </style>
