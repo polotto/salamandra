@@ -1,15 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { fillKeyboardGameGroup, keyboardGameLight, keyboardKeys, setKeyboardGameKey } from "./api";
+  import { deviceLayout, fillKeyboardGameGroup, keyboardGameLight, keyboardKeys, setKeyboardGameKey } from "./api";
   import { t } from "./i18n.svelte";
   import KeyboardLayout from "./KeyboardLayout.svelte";
-  import { shortLabel } from "./keyboardLayout";
-  import type { GameLightState, KeysState } from "./types";
+  import { ACTIVE_KEYBOARD_LAYOUT, shortLabel } from "./keyboardLayout";
+  import type { DeviceLayout, GameLightState, KeysState } from "./types";
 
   const PRESETS = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff", "#ffffff"];
 
   let light = $state<GameLightState | null>(null);
   let names = $state<KeysState | null>(null);
+  let layout = $state<DeviceLayout | null>(null);
   let group = $state(0);
   let color = $state("#ff0000");
   let error = $state<string | null>(null);
@@ -41,6 +42,7 @@
 
   onMount(async () => {
     try {
+      layout = await deviceLayout(ACTIVE_KEYBOARD_LAYOUT);
       names = await keyboardKeys();
       light = await keyboardGameLight();
     } catch (e) {
@@ -62,7 +64,7 @@
         {t("Escolha o modo de jogo, uma cor e clique nas teclas. No teclado, ative o modo com Fn + número.")}
       </p>
       <div class="tabs" role="tablist">
-        {#each [0, 1, 2, 3, 4] as g}
+        {#each Array.from({ length: layout?.groups ?? 0 }, (_, g) => g) as g}
           <button role="tab" aria-selected={group === g} class:active={group === g} disabled={busy} onclick={() => (group = g)}>
             Fn + {g + 1}
           </button>
@@ -77,7 +79,7 @@
         <button disabled={busy} onclick={() => fill("#000000")}>{t("Apagar todas")}</button>
       </div>
     </section>
-    <KeyboardLayout title={t("Teclas do teclado")} disabled={busy} label={labelOf} color={colorOf} onpick={paint} />
+    {#if layout}<KeyboardLayout {layout} title={t("Teclas do teclado")} disabled={busy} label={labelOf} color={colorOf} onpick={paint} />{/if}
     <p class="muted">
       {t("O teclado não devolve as cores. O app mostra as últimas que ele mesmo gravou. Fn + 4 ainda não acende.")}
     </p>

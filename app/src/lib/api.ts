@@ -1,5 +1,5 @@
 import { invoke, listen, type Unlisten } from "./bridge";
-import type { GameLightState, KeysState, MacroSlot, MacroStep, LightState, ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
+import type { DeviceLayout, GameLightState, KeysState, MacroSlot, MacroStep, LightState, ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
 
 export const connect = (model?: string) => invoke<Snapshot>("connect", { model });
 export const connectedMice = () => invoke<ConnectedMouse[]>("connected_mice");
@@ -44,6 +44,7 @@ export const setKeyboardMacro = (slot: number, repeat: number, steps: MacroStep[
   invoke<MacroSlot[]>("set_keyboard_macro", { slot, repeat, steps });
 export const assignKeyboardMacro = (index: number, slot: number, mode: string) =>
   invoke<KeysState>("assign_keyboard_macro", { index, slot, mode });
+export const deviceLayout = (id: string) => invoke<DeviceLayout>("device_layout", { id });
 export const keyboardGameLight = () => invoke<GameLightState>("keyboard_game_light");
 export const setKeyboardGameKey = (group: number, led: number, color: string) =>
   invoke<GameLightState>("set_keyboard_game_key", { group, led, color });

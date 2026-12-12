@@ -106,6 +106,12 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
             )?),
             "keyboard_connected" => out(self.keys.connected()),
             "keyboard_keys" => out(self.keys.state()?),
+            "device_layout" => {
+                let id: String = arg(args, "id")?;
+                let json = salamandra_drivers::layout(&id)
+                    .ok_or_else(|| Error::Invalid(format!("layout desconhecido: {id}")))?;
+                serde_json::from_str(json).map_err(|e| Error::Invalid(e.to_string()))
+            }
             "keyboard_game_light" => out(self.game_light.state()?),
             "set_keyboard_game_key" => out(self.game_light.set_key(
                 arg(args, "group")?,

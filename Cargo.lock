@@ -1954,6 +1954,7 @@ dependencies = [
  "rfd",
  "salamandra-driver-k500",
  "salamandra-driver-redragon",
+ "salamandra-drivers",
  "salamandra-hid",
  "salamandra-service",
  "salamandra-usecases",
@@ -1985,6 +1986,7 @@ name = "salamandra-driver-k500"
 version = "0.4.1"
 dependencies = [
  "salamandra-device",
+ "serde_json",
 ]
 
 [[package]]

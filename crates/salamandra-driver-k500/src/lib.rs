@@ -59,6 +59,7 @@ pub mod game;
 /// Páginas padrão do oficial (`GetPrivateProfileIntW`, defaults de `ProAddr`,
 /// `RgbTabAddr`, `GameAddr`, `KeyAddr`; o `Cfg.ini` do K500-B94 não os sobrescreve).
 pub mod keys;
+pub mod layout;
 pub mod led;
 pub mod macros;
 

@@ -15,6 +15,17 @@ pub fn registry() -> Registry {
     Registry::new(list)
 }
 
+/// JSON do desenho físico de um modelo (`layouts/*.json` do driver), procurado em todos os
+/// drivers ligados. A tela só conhece o id; nenhum crate de driver é citado fora daqui.
+#[allow(unused_variables)]
+pub fn layout(id: &str) -> Option<&'static str> {
+    #[cfg(feature = "k500")]
+    if let Some(json) = salamandra_driver_k500::layout::find(id) {
+        return Some(json);
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -24,6 +35,12 @@ mod tests {
         let r = registry();
         assert!(r.driver("redragon").is_ok());
         assert!(r.driver("k500").is_ok());
+    }
+
+    #[test]
+    fn finds_a_layout_through_the_drivers() {
+        assert!(layout("k500-b94").is_some());
+        assert!(layout("nada").is_none());
     }
 
     #[test]

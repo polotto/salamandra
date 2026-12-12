@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const appDir = resolve(here, "../..");
 const OUT = process.env.SHOTS_OUT || "/tmp/layout-shots";
+const deviceLayout = readFileSync(resolve(here, "../../../crates/salamandra-driver-k500/layouts/k500-b94.json"), "utf8");
 const mock = readFileSync(resolve(here, "mock-ipc.js"), "utf8");
 const themes = ["light", "dark"];
 const sizes = [[900, 600], [1400, 900]];
@@ -101,6 +102,7 @@ try {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
     await page.addInitScript(`window.__MOCK = ${JSON.stringify({ empty: !!empty })};`);
+    await page.addInitScript(`window.__LAYOUT = ${deviceLayout};`);
     await page.addInitScript(mock);
     await page.goto(url, { waitUntil: "networkidle" });
     await page.waitForTimeout(400);
