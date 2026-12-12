@@ -5,6 +5,7 @@
   import { app } from "./state.svelte";
   import type { DeviceLayout, KeysState, MacroSlot } from "./types";
   import KeyboardLayout from "./KeyboardLayout.svelte";
+  import MacroPicker from "./MacroPicker.svelte";
   import { shortLabel } from "./keyboardLayout";
 
   let state_ = $state<KeysState | null>(null);
@@ -15,8 +16,10 @@
   let choice = $state("k4");
   let slots = $state<MacroSlot[]>([]);
   let mode = $state<"count" | "held" | "press">("count");
-  const macroLabel = (m: MacroSlot) =>
-    `${t("macro")} ${m.slot}${m.supported && m.steps.length ? ` (${m.steps.length} ${t("passos")})` : ""}`;
+  let macroSlot = $state(1);
+  const keyboardMacros_ = $derived(
+    slots.map((m) => ({ id: m.slot, name: `${t("Macro")} ${m.slot}`, count: m.supported ? m.steps.length : 0 })),
+  );
   const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
   const labelOf = (m: number) => state_?.keys.find((k) => k.index === m)?.name ?? "";
@@ -52,7 +55,10 @@
     const name = state_?.keys.find((k) => k.index === index)?.name;
     const found = state_?.choices.find((c) => (c.media ? `media:${c.name}` : c.name) === name);
     const macro = /^macro:(\d+)$/.exec(name ?? "");
-    if (macro) choice = `macro-${macro[1]}`;
+    if (macro) {
+      choice = "macro";
+      macroSlot = Number(macro[1]);
+    }
     else if (found) choice = keyOf(found);
   }
 
@@ -67,8 +73,8 @@
   const apply = () => {
     if (selected === null) return;
     const index = selected;
-    if (choice.startsWith("macro-")) {
-      run(() => assignKeyboardMacro(index, Number(choice.slice("macro-".length)), mode), t("Tecla ligada à macro e conferida no teclado."));
+    if (choice === "macro") {
+      run(() => assignKeyboardMacro(index, macroSlot, mode), t("Tecla ligada à macro e conferida no teclado."));
       return;
     }
     const c = state_?.choices.find((x) => keyOf(x) === choice);
@@ -135,12 +141,14 @@
               {#each state_.choices as c}
                 <option value={keyOf(c)}>{c.media ? `${t("mídia")}: ${c.name}` : c.name}</option>
               {/each}
-              {#each slots as m}
-                <option value={`macro-${m.slot}`}>{macroLabel(m)}</option>
-              {/each}
+              <option value="macro">{t("Macro")}</option>
             </select>
           </label>
-          {#if choice.startsWith("macro-")}
+          {#if choice === "macro"}
+            <label class="row">
+              <span>{t("Macro")}</span>
+              <MacroPicker items={keyboardMacros_} bind:value={macroSlot} disabled={busy} />
+            </label>
             <label class="row">
               <span>{t("Modo")}</span>
               <select bind:value={mode} disabled={busy}>
@@ -154,7 +162,7 @@
           <button disabled={busy || !isChanged(current.index) || !originalChoice(current.index)} onclick={restore}>
             {t("Voltar ao original")}
           </button>
-          <button class="primary" disabled={busy} onclick={apply}>{choice.startsWith("macro-") ? t("Ligar à macro") : t("Trocar tecla")}</button>
+          <button class="primary" disabled={busy} onclick={apply}>{choice === "macro" ? t("Ligar à macro") : t("Trocar tecla")}</button>
         {:else}
           <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, função ou Fn).")}</p>
         {/if}

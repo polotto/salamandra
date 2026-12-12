@@ -195,7 +195,7 @@
         </button>
       </footer>
     {:else if app.page.kind === "macros"}
-      <header class="page-header"><h1>{t("Macros")}</h1></header>
+      <header class="page-header"><h1>{t("Macros do mouse")}</h1></header>
       <MacrosView />
     {:else if app.page.kind === "actions"}
       <header class="page-header"><h1>{t("Ações")}</h1></header>
