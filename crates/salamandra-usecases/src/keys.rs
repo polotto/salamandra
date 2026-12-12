@@ -171,7 +171,8 @@ fn key_label(usage: u8) -> String {
 
 fn describe(matrix: &[u8]) -> Result<KeysState, Error> {
     let mut list = Vec::new();
-    for index in 0..salamandra_driver_k500::KEY_SLOTS {
+    let fn_layer = keys::FN_FIRST..keys::FN_FIRST + keys::FN_COUNT;
+    for index in (0..salamandra_driver_k500::KEY_SLOTS).chain(fn_layer) {
         let entry = keys::resolve(matrix, index)?;
         if entry == Entry::Empty {
             continue;

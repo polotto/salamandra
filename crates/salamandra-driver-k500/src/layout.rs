@@ -2,6 +2,7 @@
 //!
 //! Cada modelo tem um JSON em `layouts/` com este formato (grade livre `width` x `height`):
 //! `{ id, name, width, height, groups, leds, source, keys: [{ matrix, led, x, y, w, h }] }`.
+//! Uma tecla pode ter `layer` (ex.: `"fn"`, sem LED: `led` = -1) e `label` (texto fixo da tecla). `default` é a função de fábrica (nome como em `keys::describe`).
 //! `matrix` é o índice da matriz de teclas, `led` o número do LED no modo jogo, `groups` e
 //! `leds` o tamanho do buffer de luz por tecla. Para somar um modelo: criar o JSON e listá-lo
 //! em [`ALL`]; a tela não muda.
@@ -42,13 +43,31 @@ mod tests {
                     "{id}: matrix repetida {}",
                     n("matrix")
                 );
-                assert!(n("led") < leds, "{id}: led fora do buffer");
+                let on_layer = k.get("layer").is_some();
+                assert!(
+                    on_layer && n("led") == -1 || (0..leds).contains(&n("led")),
+                    "{id}: led fora do buffer"
+                );
                 assert!(n("x") >= 0 && n("y") >= 0, "{id}: tecla fora da grade");
                 assert!(
                     n("x") + n("w") <= w && n("y") + n("h") <= h,
                     "{id}: tecla fora da grade"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn every_default_is_a_known_function() {
+        let v: serde_json::Value = serde_json::from_str(K500_B94).unwrap();
+        for k in v["keys"].as_array().unwrap() {
+            let d = k["default"].as_str().expect("default");
+            let known = crate::keys::parse_usage(d).is_ok()
+                || d.strip_prefix("media:")
+                    .is_some_and(|n| crate::keys::parse_media(n).is_some())
+                || d.starts_with("função")
+                || d.starts_with("uso ");
+            assert!(known, "default desconhecido: {d}");
         }
     }
 

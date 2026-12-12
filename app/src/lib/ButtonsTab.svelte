@@ -4,6 +4,8 @@
   import type { ButtonAction, FireTarget, Shortcut, Special } from "./types";
   import { t } from "./i18n.svelte";
   import KeyPicker from "./KeyPicker.svelte";
+  import MacroPicker from "./MacroPicker.svelte";
+  import { macroNames } from "./api";
   import ModifierChecks from "./ModifierChecks.svelte";
   import { hidLabel, hidNameFromEvent, metaName } from "./hostKeys";
   import { keys } from "./keys.svelte";
@@ -11,7 +13,17 @@
 
   let { buttons = $bindable() }: { buttons: ButtonAction[] } = $props();
 
+  let macroLabels = $state<string[]>([]);
+  const mouseMacros = $derived(
+    Array.from({ length: app.model?.macro_slots ?? 0 }, (_, i) => ({
+      id: i,
+      name: macroLabels[i] || `${t("Macro")} ${i + 1}`,
+      count: app.macros[i]?.length ?? 0,
+    })),
+  );
+
   onMount(() => {
+    macroNames().then((n) => (macroLabels = n)).catch(() => {});
     keys.load();
   });
 
@@ -153,9 +165,7 @@
           {#each specials as [value, label]}<option {value}>{t(label)}</option>{/each}
         </select>
       {:else if action.type === "Macro"}
-        <select bind:value={action.value.index}>
-          {#each Array(app.model?.macro_slots ?? 15) as _, m}<option value={m}>{t("Macro")} {m + 1}</option>{/each}
-        </select>
+        <MacroPicker items={mouseMacros} bind:value={action.value.index} />
         <label class="mod">
           <input type="checkbox" bind:checked={action.value.repeat_while_held} />
           {t("Repetir enquanto segura")}

@@ -44,6 +44,7 @@ export const setKeyboardMacro = (slot: number, repeat: number, steps: MacroStep[
   invoke<MacroSlot[]>("set_keyboard_macro", { slot, repeat, steps });
 export const assignKeyboardMacro = (index: number, slot: number, mode: string) =>
   invoke<KeysState>("assign_keyboard_macro", { index, slot, mode });
+export const keyboardModel = () => invoke<string | null>("keyboard_model");
 export const deviceLayout = (id: string) => invoke<DeviceLayout>("device_layout", { id });
 export const keyboardGameLight = () => invoke<GameLightState>("keyboard_game_light");
 export const setKeyboardGameKey = (group: number, led: number, color: string) =>

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { assignKeyboardMacro, keyboardKeys, keyboardMacros, setKeyboardMacro } from "./api";
+  import { keyboardKeys, keyboardMacros, setKeyboardMacro } from "./api";
   import { t } from "./i18n.svelte";
+  import { app } from "./state.svelte";
   import type { KeysState, MacroSlot, MacroStep } from "./types";
 
   const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -20,15 +21,12 @@
   let row = $state<number | null>(null);
   let addKey = $state(4);
   let delay = $state(10);
-  let targetKey = $state<number | null>(null);
-  let mode = $state<"count" | "held" | "press">("count");
 
   const slot = $derived(slots.find((s) => s.slot === selected) ?? null);
   const dirty = $derived(
     slot !== null && (repeat !== slot.repeat || JSON.stringify(steps) !== JSON.stringify(slot.steps)),
   );
   const choices = $derived(keys?.choices.filter((c) => !c.media) ?? []);
-  const assignable = $derived(keys?.keys.filter((k) => k.editable) ?? []);
   const nameOf = (usage: number) => choices.find((c) => c.usage === usage)?.name ?? `0x${usage.toString(16)}`;
   // Resumo das teclas apertadas (as macros 9 a 32 já vêm de fábrica com uma tecla cada).
   const summary = (s: MacroSlot) =>
@@ -67,7 +65,6 @@
       ([m, k]) => {
         slots = m;
         keys = k;
-        targetKey = k.keys.find((x) => x.editable)?.index ?? null;
         choose(selected);
       },
     );
@@ -82,16 +79,6 @@
       },
       t("Macro gravada e conferida no teclado."),
     );
-
-  const assign = () => {
-    const index = targetKey;
-    if (index === null) return;
-    run(
-      () => assignKeyboardMacro(index, selected, mode),
-      (k) => (keys = k),
-      t("Tecla ligada à macro e conferida no teclado."),
-    );
-  };
 
   function add(kind: "tap" | "down" | "up") {
     const step = (down: boolean): MacroStep => ({ key: addKey, down, delay_ms: delay });
@@ -198,17 +185,8 @@
         </div>
 
         <div class="card assign">
-          <span>{t("Disparar esta macro pela tecla")}</span>
-          <select bind:value={targetKey} aria-label={t("Tecla")}>
-            {#each assignable as k}<option value={k.index}>{k.name}</option>{/each}
-          </select>
-          <select bind:value={mode} aria-label={t("Modo")}>
-            <option value="count">{t("Repetir o número de vezes")}</option>
-            <option value="held">{t("Repetir enquanto a tecla estiver apertada")}</option>
-            <option value="press">{t("Liga e desliga a cada aperto")}</option>
-          </select>
-          <button disabled={busy || targetKey === null || dirty} onclick={assign}>{t("Ligar à tecla")}</button>
-          {#if dirty}<span class="muted">{t("Grave a macro antes de ligar à tecla.")}</span>{/if}
+          <span class="muted">{t("Para disparar esta macro, escolha a tecla na tela Teclas e troque a função dela para a macro.")}</span>
+          <button onclick={() => (app.page = { kind: "keys" })}>{t("Escolher a tecla")}</button>
         </div>
       {/if}
     </section>

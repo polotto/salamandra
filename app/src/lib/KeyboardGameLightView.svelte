@@ -2,8 +2,9 @@
   import { onMount } from "svelte";
   import { deviceLayout, fillKeyboardGameGroup, keyboardGameLight, keyboardKeys, setKeyboardGameKey } from "./api";
   import { t } from "./i18n.svelte";
+  import { app } from "./state.svelte";
   import KeyboardLayout from "./KeyboardLayout.svelte";
-  import { ACTIVE_KEYBOARD_LAYOUT, shortLabel } from "./keyboardLayout";
+  import { shortLabel } from "./keyboardLayout";
   import type { DeviceLayout, GameLightState, KeysState } from "./types";
 
   const PRESETS = ["#ff0000", "#ff8000", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff", "#ffffff"];
@@ -42,7 +43,7 @@
 
   onMount(async () => {
     try {
-      layout = await deviceLayout(ACTIVE_KEYBOARD_LAYOUT);
+      layout = await deviceLayout(app.keyboardLayoutId);
       names = await keyboardKeys();
       light = await keyboardGameLight();
     } catch (e) {
