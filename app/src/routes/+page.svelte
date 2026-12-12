@@ -68,7 +68,7 @@
   // Cada dispositivo só aparece ligado. Quem está numa página dele não perde o lugar
   // se o cabo soltar: o grupo fica até a pessoa trocar de página.
   const showMouse = $derived(
-    app.connected || app.page.kind === "profile" || app.page.kind === "macros" || app.page.kind === "actions",
+    app.connected || app.page.kind === "profile" || app.page.kind === "macros",
   );
   const showKeyboard = $derived(app.keyboardConnected || app.page.kind === "light" || app.page.kind === "keys" || app.page.kind === "kbmacros" || app.page.kind === "kbgame");
   const pending = $derived(app.macroDirty || app.edited.some((_, p) => app.isDirty(p)));
@@ -108,9 +108,6 @@
       <button class="item" class:selected={app.page.kind === "macros"} onclick={() => (app.page = { kind: "macros" })}>
         {t("Macros")}
       </button>
-      <button class="item" class:selected={app.page.kind === "actions"} onclick={() => (app.page = { kind: "actions" })}>
-        {t("Ações")}
-      </button>
     {/if}
     {#if showKeyboard}
       <div class="section">K500-B94</div>
@@ -131,6 +128,9 @@
       <p class="nodevice">{t("Nenhum dispositivo conectado. Ligue um mouse ou teclado suportado por USB.")}</p>
     {/if}
     <div class="section">{t("Computador")}</div>
+    <button class="item" class:selected={app.page.kind === "actions"} onclick={() => (app.page = { kind: "actions" })}>
+      {t("Ações")}
+    </button>
     <button class="item" class:selected={app.page.kind === "keyboard"} onclick={() => (app.page = { kind: "keyboard" })}>
       {t("Atalhos globais")}
     </button>
