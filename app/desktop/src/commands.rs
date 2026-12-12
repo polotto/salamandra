@@ -104,6 +104,14 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 arg(args, "brightness")?,
                 arg(args, "color")?,
             )?),
+            "keyboard_model" => out(if self.keys.connected() {
+                salamandra_drivers::registry()
+                    .models()
+                    .find(|m| m.kind.as_str() == "keyboard")
+                    .map(|m| m.model)
+            } else {
+                None
+            }),
             "keyboard_connected" => out(self.keys.connected()),
             "keyboard_keys" => out(self.keys.state()?),
             "device_layout" => {

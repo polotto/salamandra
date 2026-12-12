@@ -255,6 +255,10 @@ export interface KeyBox {
   y: number;
   w: number;
   h: number;
+  /** Camada da tecla (ex.: `"fn"`); sem valor é a camada principal. */
+  layer?: string;
+  /** Texto fixo da tecla (ex.: `Fn+F1`). */
+  label?: string;
 }
 export interface DeviceLayout {
   id: string;

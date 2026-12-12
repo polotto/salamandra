@@ -12,6 +12,8 @@ class AppState {
   connected = $state(false);
   /** Teclado K500 ligado por USB (só olha as interfaces, não fala com ele). */
   keyboardConnected = $state(false);
+  /** Id do modelo do teclado ligado (também o id do desenho em `device_layout`). */
+  keyboardLayoutId = $state("k500-b94");
   /** Modelo do mouse conectado. */
   model = $state<ModelInfo | null>(null);
   /** Mouses conectados; o seletor só aparece com mais de um. */
@@ -33,6 +35,8 @@ class AppState {
 
   async refreshKeyboard() {
     this.keyboardConnected = await api.keyboardConnected().catch(() => false);
+    const model = this.keyboardConnected ? await api.keyboardModel().catch(() => null) : null;
+    if (model) this.keyboardLayoutId = model;
   }
 
   /** Página inicial: a do primeiro dispositivo ligado; sem nenhum, os atalhos globais. */

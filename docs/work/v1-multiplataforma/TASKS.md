@@ -71,6 +71,9 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 - [ ] F.5 camada Fn. Mídia por tecla e macros do teclado feitas (CLI e tela Macros no app), confirmadas ao vivo no CLI; tela Macros conferida no teclado real. Fn: só Win, Esc e setas usam as extras 60 a 69 (testado ao vivo); F1 a F12 e Alt são do firmware. Mídia: anterior e próxima testadas no Mac; os outros 6 usos sem efeito no macOS (conferir no Windows e Linux). Luz por tecla: os dados do modo jogo funcionam (Fn + 1 a 5); falta a tabela tecla -> LED e a tela. Falta decidir se vale editar esses 6 atalhos
 - [x] F.8 tela Teclas do K500 desenhada no layout físico do teclado (`KeyboardLayout.svelte`, tabela de posições em `layouts/k500-b94.json`)
 - [x] F.9 tela Luz por tecla do K500 (5 grupos do modo jogo, Fn+1 a Fn+5; sem leitura de volta; Fn+4 segue apagado, causa aberta)
-- [x] F.10 layout como dado do driver (`layouts/k500-b94.json`, comando `device_layout`); telas sem números do K500 fixos. Falta: escolha de dispositivo ativo (hoje `ACTIVE_KEYBOARD_LAYOUT`) e layout de mouse
+- [x] F.10 layout como dado do driver (`layouts/k500-b94.json`, comando `device_layout`); telas sem números do K500 fixos
+- [x] F.11 dispositivo ativo: `keyboard_model` dá o id do primeiro modelo de teclado do registro quando há teclado ligado (com mais de um modelo, trocar pelo probe do HID: F.13), que escolhe o desenho (`app.keyboardLayoutId`)
+- [ ] F.12 camada Fn: Fn + F1 a F12 (entradas 180 a 191) editáveis na tela Teclas, numa fileira `layer: "fn"` do desenho; falta testar a gravação no teclado real
+- [ ] F.13 layout de mouse (precisa da posição física dos botões do M901-1; hoje a tela é uma lista) , Fn + Win/Esc/setas (funções de firmware, não trocadas) e `keyboard_model` pelo probe do HID quando houver mais de um teclado
 - [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
 - [x] F.7 rodada de qualidade do layout: `node app/scripts/layout/shots.mjs` (capturas e medição)

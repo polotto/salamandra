@@ -255,8 +255,23 @@ pub fn entry(matrix: &[u8], index: usize) -> Result<Entry, Error> {
     })
 }
 
-/// Função da tecla `index` (0 a `KEY_SLOTS - 1`), seguindo a indireção uma vez.
+/// Primeira entrada da camada Fn de mídia: Fn + F1 a F12 são as entradas 180 a 191 (extras 48 a 59),
+/// lidas direto pelo firmware, sem indireção (`RE-FINDINGS.md`, "Modo jogo: dados funcionam").
+pub const FN_FIRST: usize = KEY_SLOTS + 48;
+/// Quantas teclas Fn + F há (F1 a F12).
+pub const FN_COUNT: usize = 12;
+
+/// `true` se `index` é uma das entradas Fn + F1 a F12.
+pub fn is_fn_entry(index: usize) -> bool {
+    (FN_FIRST..FN_FIRST + FN_COUNT).contains(&index)
+}
+
+/// Função da tecla `index` (0 a `KEY_SLOTS - 1`) ou da entrada Fn + F (`FN_FIRST`...), seguindo a
+/// indireção uma vez.
 pub fn resolve(matrix: &[u8], index: usize) -> Result<Entry, Error> {
+    if is_fn_entry(index) {
+        return entry(matrix, index);
+    }
     if index >= KEY_SLOTS {
         return Err(Error::Invalid(format!(
             "tecla {index} fora de 0 a {}",
@@ -413,6 +428,21 @@ pub fn with_media(matrix: &[u8], index: usize, usage: u16) -> Result<Vec<u8>, Er
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fn_layer_media_entries_resolve_and_swap() {
+        let mut m = vec![0u8; KEY_MATRIX_LEN];
+        for i in 0..KEY_SLOTS {
+            m[i * 4 + 3] = 0x04;
+        }
+        m[FN_FIRST * 4..FN_FIRST * 4 + 4].copy_from_slice(&[0x04, 0, 0x01, 0x83]);
+        assert_eq!(resolve(&m, FN_FIRST).unwrap(), Entry::Media(0x0183));
+        assert!(resolve(&m, FN_FIRST + FN_COUNT).is_err());
+        let out = with_media(&m, FN_FIRST, 0xCD).unwrap();
+        assert_eq!(&out[FN_FIRST * 4..FN_FIRST * 4 + 4], &[0x04, 0, 0x00, 0xCD]);
+        let out = with_key(&m, FN_FIRST, 0x04).unwrap();
+        assert_eq!(&out[FN_FIRST * 4..FN_FIRST * 4 + 4], &[0x00, 0, 0, 0x04]);
+    }
 
     /// Trecho da leitura real do teclado (10/12/2026): entrada 0 indireta para a extra 13 (esc).
     fn real() -> Vec<u8> {

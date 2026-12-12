@@ -2,7 +2,7 @@
  "id": "k500-b94",
  "name": "Machenike K500-B94",
  "width": 573,
- "height": 196,
+ "height": 232,
  "groups": 5,
  "leds": 126,
  "source": "posições, matriz e LED lidos do Cfg.ini do software oficial (fatos reescritos); a tecla ISO extra (matriz 76) fica de fora",
@@ -100,6 +100,18 @@
   { "matrix": 89, "led": 119, "x": 479, "y": 165, "w": 31, "h": 31 },
   { "matrix": 100, "led": 100, "x": 542, "y": 133, "w": 31, "h": 31 },
   { "matrix": 101, "led": 121, "x": 542, "y": 165, "w": 31, "h": 31 },
-  { "matrix": 95, "led": 120, "x": 510, "y": 165, "w": 31, "h": 31 }
+  { "matrix": 95, "led": 120, "x": 510, "y": 165, "w": 31, "h": 31 },
+  { "matrix": 180, "led": -1, "x": 1, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F1" },
+  { "matrix": 181, "led": -1, "x": 41, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F2" },
+  { "matrix": 182, "led": -1, "x": 81, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F3" },
+  { "matrix": 183, "led": -1, "x": 121, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F4" },
+  { "matrix": 184, "led": -1, "x": 161, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F5" },
+  { "matrix": 185, "led": -1, "x": 201, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F6" },
+  { "matrix": 186, "led": -1, "x": 241, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F7" },
+  { "matrix": 187, "led": -1, "x": 281, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F8" },
+  { "matrix": 188, "led": -1, "x": 321, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F9" },
+  { "matrix": 189, "led": -1, "x": 361, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F10" },
+  { "matrix": 190, "led": -1, "x": 401, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F11" },
+  { "matrix": 191, "led": -1, "x": 441, "y": 201, "w": 38, "h": 31, "layer": "fn", "label": "Fn+F12" }
  ]
 }

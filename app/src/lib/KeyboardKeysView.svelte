@@ -2,9 +2,10 @@
   import { onMount } from "svelte";
   import { deviceLayout, keyboardKeys, setKeyboardKey } from "./api";
   import { t } from "./i18n.svelte";
+  import { app } from "./state.svelte";
   import type { DeviceLayout, KeysState } from "./types";
   import KeyboardLayout from "./KeyboardLayout.svelte";
-  import { ACTIVE_KEYBOARD_LAYOUT, shortLabel } from "./keyboardLayout";
+  import { shortLabel } from "./keyboardLayout";
 
   let state_ = $state<KeysState | null>(null);
   let error = $state<string | null>(null);
@@ -52,7 +53,7 @@
 
   onMount(async () => {
     try {
-      layout = await deviceLayout(ACTIVE_KEYBOARD_LAYOUT);
+      layout = await deviceLayout(app.keyboardLayoutId);
     } catch (e) {
       error = String(e);
     }
@@ -70,9 +71,10 @@
 {:else}
   <div class="keys">
     <section class="card">
-      <p class="muted">{t("Escolha uma tecla para trocar a função dela.")}</p>
+      <p class="muted">{t("Escolha uma tecla para trocar a função dela. A fileira de baixo é a camada Fn (Fn + F1 a F12).")}</p>
       {#if layout}<KeyboardLayout
         {layout}
+        layers={[undefined, "fn"]}
         title={t("Teclas do teclado")}
         {selected}
         disabled={busy}

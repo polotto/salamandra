@@ -265,7 +265,7 @@ const en: Record<string, string> = {
   "Apagar todas": "Clear all",
   "Cores gravadas no teclado.": "Colors written to the keyboard.",
   "O teclado não devolve as cores. O app mostra as últimas que ele mesmo gravou. Fn + 4 ainda não acende.": "The keyboard does not return the colors. The app shows the last ones it wrote. Fn + 4 does not light up yet.",
-  "Escolha uma tecla para trocar a função dela.": "Pick a key to change its function.",
+  "Escolha uma tecla para trocar a função dela. A fileira de baixo é a camada Fn (Fn + F1 a F12).": "Pick a key to change its function. The bottom row is the Fn layer (Fn + F1 to F12).",
   "Nova função": "New function",
   "Trocar tecla": "Change key",
   "Esta tecla não pode ser trocada aqui (luz, função ou Fn).": "This key cannot be changed here (light, function or Fn).",
