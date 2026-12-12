@@ -1,0 +1,31 @@
+{
+ "id": "m901-1",
+ "name": "Redragon M901-1 Perdition 2",
+ "width": 272,
+ "height": 184,
+ "groups": 0,
+ "leds": 0,
+ "source": "esquema próprio (não é foto) a partir das imagens do produto: 12 botões laterais numerados 1 a 12 em 3 colunas, botão vermelho de tiro no lado do polegar, dois botões de DPI atrás da roda; `matrix` é o índice do botão (0 a 19)",
+ "keys": [
+  { "matrix": 0, "led": -1, "x": 84, "y": 8, "w": 76, "h": 84, "label": "Esq" },
+  { "matrix": 2, "led": -1, "x": 164, "y": 30, "w": 24, "h": 40, "label": "Roda" },
+  { "matrix": 1, "led": -1, "x": 192, "y": 8, "w": 76, "h": 84, "label": "Dir" },
+  { "matrix": 18, "led": -1, "x": 164, "y": 8, "w": 24, "h": 20, "label": "Roda ↑" },
+  { "matrix": 19, "led": -1, "x": 164, "y": 72, "w": 24, "h": 20, "label": "Roda ↓" },
+  { "matrix": 4, "led": -1, "x": 164, "y": 98, "w": 24, "h": 24, "label": "DPI+" },
+  { "matrix": 5, "led": -1, "x": 164, "y": 124, "w": 24, "h": 24, "label": "DPI-" },
+  { "matrix": 3, "led": -1, "x": 2, "y": 10, "w": 72, "h": 36, "label": "Tiro" },
+  { "matrix": 6, "led": -1, "x": 2, "y": 56, "w": 23, "h": 28, "label": "1" },
+  { "matrix": 7, "led": -1, "x": 27, "y": 56, "w": 23, "h": 28, "label": "2" },
+  { "matrix": 8, "led": -1, "x": 52, "y": 56, "w": 23, "h": 28, "label": "3" },
+  { "matrix": 9, "led": -1, "x": 2, "y": 88, "w": 23, "h": 28, "label": "4" },
+  { "matrix": 10, "led": -1, "x": 27, "y": 88, "w": 23, "h": 28, "label": "5" },
+  { "matrix": 11, "led": -1, "x": 52, "y": 88, "w": 23, "h": 28, "label": "6" },
+  { "matrix": 12, "led": -1, "x": 2, "y": 120, "w": 23, "h": 28, "label": "7" },
+  { "matrix": 13, "led": -1, "x": 27, "y": 120, "w": 23, "h": 28, "label": "8" },
+  { "matrix": 14, "led": -1, "x": 52, "y": 120, "w": 23, "h": 28, "label": "9" },
+  { "matrix": 15, "led": -1, "x": 2, "y": 152, "w": 23, "h": 28, "label": "10" },
+  { "matrix": 16, "led": -1, "x": 27, "y": 152, "w": 23, "h": 28, "label": "11" },
+  { "matrix": 17, "led": -1, "x": 52, "y": 152, "w": 23, "h": 28, "label": "12" }
+ ]
+}

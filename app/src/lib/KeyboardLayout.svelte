@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { t } from "./i18n.svelte";
   import type { DeviceLayout } from "./types";
 
   // Desenha as teclas na posição física dada por `layout` (qualquer dispositivo). A tela escolhe o texto e a cor de cada uma.
   let {
     layout,
     layers = [undefined],
+    maxWidth = 920,
     label,
     sub = () => null,
     changed = () => false,
@@ -18,6 +20,8 @@
     layout: DeviceLayout;
     /** Camadas desenhadas: `undefined` é a principal; `"fn"` a camada Fn. */
     layers?: (string | undefined)[];
+    /** Largura máxima em px (teclado largo, mouse estreito). */
+    maxWidth?: number;
     label: (matrix: number) => string;
     /** Texto pequeno acima do principal (ex.: função atual quando difere da original). */
     sub?: (matrix: number) => string | null;
@@ -35,7 +39,8 @@
   const height = $derived(Math.max(...shown.map((k) => k.y + k.h), 1));
 </script>
 
-<div class="board" style:aspect-ratio={`${layout.width} / ${height}`} role="listbox" aria-label={title}>
+<div class="board" style:max-width={`${maxWidth}px`}
+  style:aspect-ratio={`${layout.width} / ${height}`} role="listbox" aria-label={title}>
   {#each shown as k (k.matrix)}
     {@const c = color(k.matrix, k.led)}
     <button
@@ -55,7 +60,7 @@
       {disabled}
       onclick={() => onpick(k.matrix, k.led)}
     >
-      {#if k.label || sub(k.matrix)}<small>{k.label ?? sub(k.matrix)}</small>{/if}
+      {#if k.label || sub(k.matrix)}<small>{k.label ? t(k.label) : sub(k.matrix)}</small>{/if}
       <span>{label(k.matrix)}</span>
     </button>
   {/each}
