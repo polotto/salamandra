@@ -6,6 +6,8 @@
     layout,
     layers = [undefined],
     label,
+    sub = () => null,
+    changed = () => false,
     selected = null,
     color = () => null,
     locked = () => false,
@@ -17,6 +19,10 @@
     /** Camadas desenhadas: `undefined` é a principal; `"fn"` a camada Fn. */
     layers?: (string | undefined)[];
     label: (matrix: number) => string;
+    /** Texto pequeno acima do principal (ex.: função atual quando difere da original). */
+    sub?: (matrix: number) => string | null;
+    /** Tecla com função diferente da de fábrica. */
+    changed?: (matrix: number) => boolean;
     selected?: number | null;
     color?: (matrix: number, led: number) => string | null;
     locked?: (matrix: number) => boolean;
@@ -38,6 +44,8 @@
       class="cap"
       class:selected={selected === k.matrix}
       class:locked={locked(k.matrix)}
+      class:changed={changed(k.matrix)}
+      title={sub(k.matrix) ?? undefined}
       style:left={`${(k.x / layout.width) * 100}%`}
       style:top={`${(k.y / height) * 100}%`}
       style:width={`${(k.w / layout.width) * 100}%`}
@@ -47,7 +55,7 @@
       {disabled}
       onclick={() => onpick(k.matrix, k.led)}
     >
-      {#if k.label}<small>{k.label}</small>{/if}
+      {#if k.label || sub(k.matrix)}<small>{k.label ?? sub(k.matrix)}</small>{/if}
       <span>{label(k.matrix)}</span>
     </button>
   {/each}
@@ -88,6 +96,10 @@
   .cap.selected {
     outline: 2px solid var(--accent, #4c8dff);
     z-index: 1;
+  }
+  .cap.changed {
+    border-style: dashed;
+    border-color: var(--accent, #4c8dff);
   }
   .cap.locked {
     opacity: 0.6;

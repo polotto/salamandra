@@ -259,6 +259,8 @@ export interface KeyBox {
   layer?: string;
   /** Texto fixo da tecla (ex.: `Fn+F1`). */
   label?: string;
+  /** Função de fábrica (nome como a leitura do teclado, ex.: `esc`, `media:next`). */
+  default?: string;
 }
 export interface DeviceLayout {
   id: string;

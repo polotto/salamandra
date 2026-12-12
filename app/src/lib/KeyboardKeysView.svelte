@@ -20,6 +20,13 @@
   const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
   const labelOf = (m: number) => state_?.keys.find((k) => k.index === m)?.name ?? "";
+  // Função de fábrica: é o que está impresso na tecla e o que a tela continua mostrando.
+  const originalOf = (m: number) => layout?.keys.find((k) => k.matrix === m)?.default ?? labelOf(m);
+  const isChanged = (m: number) => originalOf(m) !== labelOf(m) && labelOf(m) !== "";
+  const originalChoice = (m: number) => {
+    const name = originalOf(m);
+    return state_?.choices.find((c) => (c.media ? `media:${c.name}` : c.name) === name) ?? null;
+  };
   let layout = $state<DeviceLayout | null>(null);
   const drawn = $derived(new Set((layout?.keys ?? []).map((k) => k.matrix)));
   // Teclas que a matriz expõe mas o desenho não tem (ex.: a tecla extra do layout ISO): ficam numa lista de reserva.
@@ -45,15 +52,23 @@
     const name = state_?.keys.find((k) => k.index === index)?.name;
     const found = state_?.choices.find((c) => (c.media ? `media:${c.name}` : c.name) === name);
     const macro = /^macro:(\d+)$/.exec(name ?? "");
-    if (macro) choice = `m${macro[1]}`;
+    if (macro) choice = `macro-${macro[1]}`;
     else if (found) choice = keyOf(found);
+  }
+
+  function restore() {
+    if (selected === null) return;
+    const c = originalChoice(selected);
+    if (!c) return;
+    const index = selected;
+    run(() => setKeyboardKey(index, c.usage, c.media), t("Tecla voltou à função original."));
   }
 
   const apply = () => {
     if (selected === null) return;
     const index = selected;
-    if (choice.startsWith("m")) {
-      run(() => assignKeyboardMacro(index, Number(choice.slice(1)), mode), t("Tecla ligada à macro e conferida no teclado."));
+    if (choice.startsWith("macro-")) {
+      run(() => assignKeyboardMacro(index, Number(choice.slice("macro-".length)), mode), t("Tecla ligada à macro e conferida no teclado."));
       return;
     }
     const c = state_?.choices.find((x) => keyOf(x) === choice);
@@ -89,7 +104,9 @@
         title={t("Teclas do teclado")}
         {selected}
         disabled={busy}
-        label={(m) => shortLabel(labelOf(m))}
+        label={(m) => shortLabel(originalOf(m))}
+        sub={(m) => (isChanged(m) ? `→ ${shortLabel(labelOf(m))}` : null)}
+        changed={isChanged}
         locked={(m) => !(state_?.keys.find((k) => k.index === m)?.editable ?? false)}
         onpick={(m) => pick(m)}
       />{/if}
@@ -108,6 +125,10 @@
     {#if current}
       <section class="card">
         {#if current.editable}
+          <p class="muted">
+            {t("Original")}: <strong>{shortLabel(originalOf(current.index))}</strong>
+            · {t("Atual")}: <strong>{shortLabel(current.name)}</strong>
+          </p>
           <label class="row">
             <span>{t("Nova função")}</span>
             <select bind:value={choice} disabled={busy}>
@@ -115,11 +136,11 @@
                 <option value={keyOf(c)}>{c.media ? `${t("mídia")}: ${c.name}` : c.name}</option>
               {/each}
               {#each slots as m}
-                <option value={`m${m.slot}`}>{macroLabel(m)}</option>
+                <option value={`macro-${m.slot}`}>{macroLabel(m)}</option>
               {/each}
             </select>
           </label>
-          {#if choice.startsWith("m")}
+          {#if choice.startsWith("macro-")}
             <label class="row">
               <span>{t("Modo")}</span>
               <select bind:value={mode} disabled={busy}>
@@ -130,7 +151,10 @@
             </label>
             <button onclick={() => (app.page = { kind: "kbmacros" })}>{t("Editar macros")}</button>
           {/if}
-          <button class="primary" disabled={busy} onclick={apply}>{choice.startsWith("m") ? t("Ligar à macro") : t("Trocar tecla")}</button>
+          <button disabled={busy || !isChanged(current.index) || !originalChoice(current.index)} onclick={restore}>
+            {t("Voltar ao original")}
+          </button>
+          <button class="primary" disabled={busy} onclick={apply}>{choice.startsWith("macro-") ? t("Ligar à macro") : t("Trocar tecla")}</button>
         {:else}
           <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, função ou Fn).")}</p>
         {/if}
