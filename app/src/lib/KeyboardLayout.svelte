@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { KEY_LAYOUT, LAYOUT_H, LAYOUT_W } from "./keyboardLayout";
+  import type { DeviceLayout } from "./types";
 
-  // Desenha as teclas na posição física do K500-B94. A tela escolhe o texto e a cor de cada uma.
+  // Desenha as teclas na posição física dada por `layout` (qualquer dispositivo). A tela escolhe o texto e a cor de cada uma.
   let {
+    layout,
     label,
     selected = null,
     color = () => null,
@@ -11,6 +12,7 @@
     onpick,
     title = "",
   }: {
+    layout: DeviceLayout;
     label: (matrix: number) => string;
     selected?: number | null;
     color?: (matrix: number, led: number) => string | null;
@@ -21,8 +23,8 @@
   } = $props();
 </script>
 
-<div class="board" style:aspect-ratio={`${LAYOUT_W} / ${LAYOUT_H}`} role="listbox" aria-label={title}>
-  {#each KEY_LAYOUT as k (k.matrix)}
+<div class="board" style:aspect-ratio={`${layout.width} / ${layout.height}`} role="listbox" aria-label={title}>
+  {#each layout.keys as k (k.matrix)}
     {@const c = color(k.matrix, k.led)}
     <button
       role="option"
@@ -30,10 +32,10 @@
       class="cap"
       class:selected={selected === k.matrix}
       class:locked={locked(k.matrix)}
-      style:left={`${(k.x / LAYOUT_W) * 100}%`}
-      style:top={`${(k.y / LAYOUT_H) * 100}%`}
-      style:width={`${(k.w / LAYOUT_W) * 100}%`}
-      style:height={`${(k.h / LAYOUT_H) * 100}%`}
+      style:left={`${(k.x / layout.width) * 100}%`}
+      style:top={`${(k.y / layout.height) * 100}%`}
+      style:width={`${(k.w / layout.width) * 100}%`}
+      style:height={`${(k.h / layout.height) * 100}%`}
       style:background={c ?? undefined}
       style:color={c ? "#000" : undefined}
       {disabled}

@@ -20,6 +20,9 @@ Redragon M901-1 Perdition 2 (USB `04d9:fc40`, firmware Holtek). Meta da v1:
 - `crates/salamandra-driver-*/`: um crate por família de dispositivo, sem I/O. Cada um
   implementa `Driver`. `salamandra-drivers` é o único que lista todos (uma feature por
   driver): tirar um dispositivo é desligar a feature; somar é criar o crate e a feature.
+- Desenho físico (posição das teclas) é dado do driver: `crates/<driver>/layouts/*.json`,
+  listado em `layout.rs` e lido pelo front com `device_layout`. Novo teclado = novo JSON,
+  sem tela nova (`KeyboardLayout.svelte` só desenha o que recebe).
 - `crates/salamandra-driver-redragon/`: mouses Redragon. Protocolo (pacotes, mapa de memória, modelos),
   sem I/O. Tudo testável sem mouse.
 - `crates/salamandra-hid/`: transporte por `hidapi` (Windows `HidD_SetFeature`,

@@ -246,3 +246,22 @@ export interface LightState {
 export interface GameLightState {
   groups: string[][];
 }
+
+/** Desenho físico de um dispositivo (vem do driver; ver `layout.rs`). */
+export interface KeyBox {
+  matrix: number;
+  led: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface DeviceLayout {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  groups: number;
+  leds: number;
+  keys: KeyBox[];
+}

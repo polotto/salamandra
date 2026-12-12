@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { keyboardKeys, setKeyboardKey } from "./api";
+  import { deviceLayout, keyboardKeys, setKeyboardKey } from "./api";
   import { t } from "./i18n.svelte";
-  import type { KeysState } from "./types";
+  import type { DeviceLayout, KeysState } from "./types";
   import KeyboardLayout from "./KeyboardLayout.svelte";
-  import { KEY_LAYOUT, shortLabel } from "./keyboardLayout";
+  import { ACTIVE_KEYBOARD_LAYOUT, shortLabel } from "./keyboardLayout";
 
   let state_ = $state<KeysState | null>(null);
   let error = $state<string | null>(null);
@@ -15,9 +15,10 @@
   const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
   const labelOf = (m: number) => state_?.keys.find((k) => k.index === m)?.name ?? "";
-  const drawn = new Set(KEY_LAYOUT.map((k) => k.matrix));
+  let layout = $state<DeviceLayout | null>(null);
+  const drawn = $derived(new Set((layout?.keys ?? []).map((k) => k.matrix)));
   // Teclas que a matriz expõe mas o desenho não tem (ex.: a tecla extra do layout ISO): ficam numa lista de reserva.
-  const others = $derived((state_?.keys ?? []).filter((k) => !drawn.has(k.index) && k.editable));
+  const others = $derived((layout ? state_?.keys ?? [] : []).filter((k) => !drawn.has(k.index) && k.editable));
   const current = $derived(state_?.keys.find((k) => k.index === selected) ?? null);
 
   async function run(job: () => Promise<KeysState>, done?: string) {
@@ -49,7 +50,12 @@
     run(() => setKeyboardKey(index, c.usage, c.media), t("Tecla trocada e conferida no teclado."));
   };
 
-  onMount(() => {
+  onMount(async () => {
+    try {
+      layout = await deviceLayout(ACTIVE_KEYBOARD_LAYOUT);
+    } catch (e) {
+      error = String(e);
+    }
     run(keyboardKeys);
   });
 </script>
@@ -65,14 +71,15 @@
   <div class="keys">
     <section class="card">
       <p class="muted">{t("Escolha uma tecla para trocar a função dela.")}</p>
-      <KeyboardLayout
+      {#if layout}<KeyboardLayout
+        {layout}
         title={t("Teclas do teclado")}
         {selected}
         disabled={busy}
         label={(m) => shortLabel(labelOf(m))}
         locked={(m) => !(state_?.keys.find((k) => k.index === m)?.editable ?? false)}
         onpick={(m) => pick(m)}
-      />
+      />{/if}
       {#if others.length}
         <p class="muted">{t("Outras teclas da matriz:")}</p>
         <div class="others">

@@ -129,6 +129,7 @@
     set_keyboard_key: () => clone(keys),
     keyboard_macros: () => kbMacros.map((m) => clone(m)),
     set_keyboard_macro: (a) => { kbMacros[a.slot - 1] = { slot: a.slot, repeat: a.repeat, steps: a.steps, supported: true, names: [] }; return kbMacros.map((m) => clone(m)); },
+    device_layout: () => clone(window.__LAYOUT),
     keyboard_game_light: () => clone(gameLight),
     set_keyboard_game_key: (a) => { gameLight.groups[a.group][a.led] = a.color.replace("#", ""); return clone(gameLight); },
     fill_keyboard_game_group: (a) => { gameLight.groups[a.group] = Array(126).fill(a.color.replace("#", "")); return clone(gameLight); },
