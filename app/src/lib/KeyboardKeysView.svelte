@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { deviceLayout, keyboardKeys, setKeyboardKey } from "./api";
+  import { assignKeyboardMacro, deviceLayout, keyboardKeys, keyboardMacros, setKeyboardKey } from "./api";
   import { t } from "./i18n.svelte";
   import { app } from "./state.svelte";
-  import type { DeviceLayout, KeysState } from "./types";
+  import type { DeviceLayout, KeysState, MacroSlot } from "./types";
   import KeyboardLayout from "./KeyboardLayout.svelte";
   import { shortLabel } from "./keyboardLayout";
 
@@ -13,6 +13,10 @@
   let busy = $state(false);
   let selected = $state<number | null>(null);
   let choice = $state("k4");
+  let slots = $state<MacroSlot[]>([]);
+  let mode = $state<"count" | "held" | "press">("count");
+  const macroLabel = (m: MacroSlot) =>
+    `${t("macro")} ${m.slot}${m.supported && m.steps.length ? ` (${m.steps.length} ${t("passos")})` : ""}`;
   const keyOf = (c: { usage: number; media: boolean }) => `${c.media ? "m" : "k"}${c.usage}`;
 
   const labelOf = (m: number) => state_?.keys.find((k) => k.index === m)?.name ?? "";
@@ -40,12 +44,18 @@
     selected = index;
     const name = state_?.keys.find((k) => k.index === index)?.name;
     const found = state_?.choices.find((c) => (c.media ? `media:${c.name}` : c.name) === name);
-    if (found) choice = keyOf(found);
+    const macro = /^macro:(\d+)$/.exec(name ?? "");
+    if (macro) choice = `m${macro[1]}`;
+    else if (found) choice = keyOf(found);
   }
 
   const apply = () => {
     if (selected === null) return;
     const index = selected;
+    if (choice.startsWith("m")) {
+      run(() => assignKeyboardMacro(index, Number(choice.slice(1)), mode), t("Tecla ligada à macro e conferida no teclado."));
+      return;
+    }
     const c = state_?.choices.find((x) => keyOf(x) === choice);
     if (!c) return;
     run(() => setKeyboardKey(index, c.usage, c.media), t("Tecla trocada e conferida no teclado."));
@@ -57,6 +67,7 @@
     } catch (e) {
       error = String(e);
     }
+    keyboardMacros().then((m) => (slots = m)).catch(() => {});
     run(keyboardKeys);
   });
 </script>
@@ -103,9 +114,23 @@
               {#each state_.choices as c}
                 <option value={keyOf(c)}>{c.media ? `${t("mídia")}: ${c.name}` : c.name}</option>
               {/each}
+              {#each slots as m}
+                <option value={`m${m.slot}`}>{macroLabel(m)}</option>
+              {/each}
             </select>
           </label>
-          <button class="primary" disabled={busy} onclick={apply}>{t("Trocar tecla")}</button>
+          {#if choice.startsWith("m")}
+            <label class="row">
+              <span>{t("Modo")}</span>
+              <select bind:value={mode} disabled={busy}>
+                <option value="count">{t("Repetir o número de vezes")}</option>
+                <option value="held">{t("Repetir enquanto a tecla estiver apertada")}</option>
+                <option value="press">{t("Liga e desliga a cada aperto")}</option>
+              </select>
+            </label>
+            <button onclick={() => (app.page = { kind: "kbmacros" })}>{t("Editar macros")}</button>
+          {/if}
+          <button class="primary" disabled={busy} onclick={apply}>{choice.startsWith("m") ? t("Ligar à macro") : t("Trocar tecla")}</button>
         {:else}
           <p class="muted">{t("Esta tecla não pode ser trocada aqui (luz, função ou Fn).")}</p>
         {/if}
