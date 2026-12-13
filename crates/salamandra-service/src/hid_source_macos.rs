@@ -50,6 +50,8 @@ const KEYBOARD_PAGE: u32 = 0x07;
 /// Códigos de teclas comuns; 0xE0 em diante são os modificadores.
 const FIRST_KEY: u32 = 0x04;
 const LAST_KEY: u32 = 0xDF;
+/// Caps Lock vira só mudança de modificador no sistema, nunca tecla: não casa com nada.
+const CAPS_LOCK: u32 = 0x39;
 /// Quanto tempo um aviso do IOKit vale para casar com o evento do sistema.
 const FRESH: Duration = Duration::from_millis(250);
 /// Quanto esperar o aviso do IOKit quando o evento do sistema chega antes.
@@ -183,6 +185,7 @@ extern "C" fn on_value(context: *mut c_void, _: IoReturn, _: *mut c_void, value:
         let usage = IOHIDElementGetUsage(element);
         if IOHIDElementGetUsagePage(element) != KEYBOARD_PAGE
             || !(FIRST_KEY..=LAST_KEY).contains(&usage)
+            || usage == CAPS_LOCK
         {
             return;
         }
