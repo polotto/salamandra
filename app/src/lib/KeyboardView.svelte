@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import ActionEditor from "./ActionEditor.svelte";
   import KeyPicker from "./KeyPicker.svelte";
+  import ShortcutRecorder from "./ShortcutRecorder.svelte";
   import ModifierChecks from "./ModifierChecks.svelte";
   import { keyboardConfig, setKeyboardConfig } from "./api";
   import { hostKeyFromEvent, hostKeyOptions } from "./hostKeys";
@@ -22,8 +23,6 @@
   const modifierLabel = (m: Modifier) => (m === "Cmd" && !isMac ? "Win" : m);
   const modifierItems = (): [Modifier, string][] => modifiers.map((m) => [m, modifierLabel(m)]);
   const flip = (list: Modifier[], m: Modifier) => (list.includes(m) ? list.filter((x) => x !== m) : [...list, m]);
-  const fromPressed = (m: { ctrl: boolean; shift: boolean; alt: boolean; meta: boolean }): Modifier[] =>
-    modifiers.filter((x) => ({ Ctrl: m.ctrl, Shift: m.shift, Alt: m.alt, Cmd: m.meta })[x]);
   const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
   const store = drafts.keyboard;
@@ -147,17 +146,23 @@
           <div class="binding" role="listitem">
             <div class="line trigger" role="group" aria-label={t("Quando apertar")}>
               <label class="inline"><input type="checkbox" bind:checked={binding.hyper} />Hyper</label>
-              <ModifierChecks
-                items={modifierItems()}
-                isOn={(m) => binding.modifiers.includes(m)}
-                toggle={(m) => (binding.modifiers = flip(binding.modifiers, m))}
+              <ShortcutRecorder
+                modifiers={binding.modifiers}
+                key={binding.key}
+                onrecord={(mods, key) => {
+                  binding.modifiers = mods;
+                  binding.key = key;
+                }}
               />
-              <KeyPicker
-                bind:value={binding.key}
-                options={hostKeyOptions}
-                fromEvent={hostKeyFromEvent}
-                onmodifiers={(m) => (binding.modifiers = fromPressed(m))}
-              />
+              <details class="manual">
+                <summary>{t("Ajustar à mão")}</summary>
+                <ModifierChecks
+                  items={modifierItems()}
+                  isOn={(m) => binding.modifiers.includes(m)}
+                  toggle={(m) => (binding.modifiers = flip(binding.modifiers, m))}
+                />
+                <KeyPicker bind:value={binding.key} options={hostKeyOptions} fromEvent={hostKeyFromEvent} />
+              </details>
             </div>
             <div class="line" role="group" aria-label={t("Fazer")}>
               <ActionEditor
@@ -294,8 +299,18 @@
   .line:not(.trigger) :global(select) {
     width: 100%;
   }
-  .trigger :global(.kpick) {
+  .manual {
     flex-basis: 100%;
+    min-width: 0;
+  }
+  .manual summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .manual :global(.mods),
+  .manual :global(.kpick) {
+    margin-top: 4px;
   }
   .remove {
     padding: 0;

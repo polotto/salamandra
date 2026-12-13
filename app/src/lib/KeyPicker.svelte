@@ -1,11 +1,7 @@
-<script module lang="ts">
-  /** Só uma gravação por vez: iniciar outra cancela a anterior. */
-  let cancelActive: (() => void) | null = null;
-</script>
-
 <script lang="ts" generics="V extends string | number">
   // Escolher uma tecla: lista ou gravação (aperte a tecla). Igual em todo o app.
   import { t } from "./i18n.svelte";
+  import { claimRecording, releaseRecording } from "./recording";
   import { modifiersFromEvent } from "./hostKeys";
 
   type Mods = ReturnType<typeof modifiersFromEvent>;
@@ -50,15 +46,14 @@
   }
 
   function start() {
-    cancelActive?.();
-    cancelActive = stop;
+    claimRecording(stop);
     unknown = false;
     recording = true;
     window.addEventListener("keydown", capture, true);
   }
 
   function stop() {
-    if (cancelActive === stop) cancelActive = null;
+    releaseRecording(stop);
     recording = false;
     window.removeEventListener("keydown", capture, true);
   }
