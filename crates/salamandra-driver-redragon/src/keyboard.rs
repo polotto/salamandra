@@ -209,15 +209,15 @@ impl Keyboard {
         source: Option<InputDevice>,
     ) -> Decision {
         if !down {
-            if self.swallowed.remove(&(key.to_string(), source)) {
+            // Solta a tecla engolida pela origem certa; sem ela, de qualquer origem,
+            // para a tecla não ficar presa no app.
+            let held = self
+                .swallowed
+                .iter()
+                .find(|(k, d)| k == key && (*d == source || source.is_none() || d.is_none()))
+                .cloned();
+            if held.is_some_and(|h| self.swallowed.remove(&h)) {
                 return Decision::Swallow;
-            }
-            // Origem da soltura desconhecida: solta a tecla engolida, venha de onde vier.
-            if source.is_none() {
-                let held = self.swallowed.iter().find(|(k, _)| k == key).cloned();
-                if held.is_some_and(|h| self.swallowed.remove(&h)) {
-                    return Decision::Swallow;
-                }
             }
             return self.unbound();
         }
