@@ -26,6 +26,7 @@ pub struct Item {
 /// O que o sistema respondeu agora. Separado para a lista ser testável.
 pub struct Probe {
     pub accessibility: bool,
+    pub input_monitoring: bool,
     pub autostart: bool,
     pub udev_rule: bool,
     pub wayland: bool,
@@ -35,6 +36,7 @@ impl Probe {
     pub fn detect() -> Self {
         Self {
             accessibility: accessibility(),
+            input_monitoring: input_monitoring(),
             autostart: crate::autostart::is_enabled(),
             udev_rule: udev_rule(),
             wayland: std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland"),
@@ -49,6 +51,16 @@ fn accessibility() -> bool {
 
 #[cfg(not(target_os = "macos"))]
 fn accessibility() -> bool {
+    true
+}
+
+#[cfg(target_os = "macos")]
+fn input_monitoring() -> bool {
+    salamandra_service::hid_source_macos::input_monitoring_granted()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn input_monitoring() -> bool {
     true
 }
 
@@ -71,6 +83,11 @@ pub fn checklist(os: Os, probe: &Probe) -> Vec<Item> {
     match os {
         Os::MacOs => {
             list.push(item("accessibility", checked(probe.accessibility), true));
+            list.push(item(
+                "input_monitoring",
+                checked(probe.input_monitoring),
+                true,
+            ));
             list.push(item("first_open", Status::Manual, false));
         }
         Os::Linux => {
@@ -95,9 +112,15 @@ pub fn checklist(os: Os, probe: &Probe) -> Vec<Item> {
 /// Abre a tela de ajustes do sistema onde o usuário libera o item.
 pub fn open_settings(id: &str) -> Result<(), salamandra_driver_redragon::Error> {
     #[cfg(target_os = "macos")]
-    if id == "accessibility" {
+    if let Some(pane) = match id {
+        "accessibility" => Some("Privacy_Accessibility"),
+        "input_monitoring" => Some("Privacy_ListenEvent"),
+        _ => None,
+    } {
         let status = std::process::Command::new("open")
-            .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+            .arg(format!(
+                "x-apple.systempreferences:com.apple.preference.security?{pane}"
+            ))
             .status()
             .map_err(|e| salamandra_driver_redragon::Error::Io(e.to_string()))?;
         return if status.success() {
@@ -120,6 +143,7 @@ mod tests {
     fn probe() -> Probe {
         Probe {
             accessibility: false,
+            input_monitoring: false,
             autostart: false,
             udev_rule: false,
             wayland: true,
@@ -145,6 +169,27 @@ mod tests {
             status(&checklist(Os::MacOs, &p), "accessibility"),
             Status::Granted
         );
+    }
+
+    #[test]
+    fn macos_asks_for_input_monitoring_and_other_systems_do_not() {
+        let mut p = probe();
+        let list = checklist(Os::MacOs, &p);
+        assert_eq!(status(&list, "input_monitoring"), Status::Missing);
+        assert!(
+            list.iter()
+                .find(|i| i.id == "input_monitoring")
+                .unwrap()
+                .can_open
+        );
+        p.input_monitoring = true;
+        assert_eq!(
+            status(&checklist(Os::MacOs, &p), "input_monitoring"),
+            Status::Granted
+        );
+        assert!(checklist(Os::Linux, &p)
+            .iter()
+            .all(|i| i.id != "input_monitoring"));
     }
 
     #[test]

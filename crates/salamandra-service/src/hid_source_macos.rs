@@ -38,12 +38,23 @@ unsafe extern "C" {
     );
     fn IOHIDManagerOpen(manager: Manager, options: u32) -> IoReturn;
     fn IOHIDManagerClose(manager: Manager, options: u32) -> IoReturn;
+    fn IOHIDCheckAccess(request: u32) -> u32;
     fn IOHIDValueGetElement(value: *const c_void) -> *const c_void;
     fn IOHIDValueGetIntegerValue(value: *const c_void) -> isize;
     fn IOHIDElementGetUsagePage(element: *const c_void) -> u32;
     fn IOHIDElementGetUsage(element: *const c_void) -> u32;
     fn IOHIDElementGetDevice(element: *const c_void) -> *const c_void;
     fn IOHIDDeviceGetProperty(device: *const c_void, key: CFStringRef) -> CFTypeRef;
+}
+
+/// Tipo de pedido "ouvir entrada" e resposta "liberado" do IOKit.
+const LISTEN_EVENT: u32 = 1;
+const ACCESS_GRANTED: u32 = 0;
+
+/// O Salamandra já tem a permissão de Monitoramento de Entrada?
+pub fn input_monitoring_granted() -> bool {
+    // SAFETY: só consulta a permissão do processo; não recebe ponteiro.
+    unsafe { IOHIDCheckAccess(LISTEN_EVENT) == ACCESS_GRANTED }
 }
 
 const KEYBOARD_PAGE: u32 = 0x07;
