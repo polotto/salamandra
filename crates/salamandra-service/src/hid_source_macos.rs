@@ -86,7 +86,10 @@ impl Source {
         match answer.recv_timeout(Duration::from_secs(3)) {
             Ok(Ok(())) => Ok(Self { shared, stop }),
             Ok(Err(e)) => Err(e),
-            Err(_) => Err(Error::Io("a escuta de dispositivos não respondeu".into())),
+            Err(_) => {
+                stop.store(true, Ordering::Relaxed);
+                Err(Error::Io("a escuta de dispositivos não respondeu".into()))
+            }
         }
     }
 

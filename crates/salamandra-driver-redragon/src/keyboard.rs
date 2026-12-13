@@ -212,6 +212,13 @@ impl Keyboard {
             if self.swallowed.remove(&(key.to_string(), source)) {
                 return Decision::Swallow;
             }
+            // Origem da soltura desconhecida: solta a tecla engolida, venha de onde vier.
+            if source.is_none() {
+                let held = self.swallowed.iter().find(|(k, _)| k == key).cloned();
+                if held.is_some_and(|h| self.swallowed.remove(&h)) {
+                    return Decision::Swallow;
+                }
+            }
             return self.unbound();
         }
         // Tecla que já foi entregue ao app não vira atalho no meio da repetição:
@@ -511,5 +518,16 @@ mod tests {
         let json = r#"{"hyper":true,"modifiers":[],"key":"a","action":{"type":"Hyper"}}"#;
         let b: KeyBinding = serde_json::from_str(json).unwrap();
         assert_eq!(b.device, None);
+    }
+
+    #[test]
+    fn a_release_without_origin_frees_the_swallowed_key() {
+        let mut k = keyboard(vec![from(MOUSE, "1", builtin(Builtin::Mute))]);
+        assert!(matches!(
+            k.key("1", &[], true, false, Some(MOUSE)),
+            Decision::Run(_)
+        ));
+        assert_eq!(k.key("1", &[], false, false, None), Decision::Swallow);
+        assert_eq!(k.key("1", &[], false, false, None), Decision::Pass);
     }
 }

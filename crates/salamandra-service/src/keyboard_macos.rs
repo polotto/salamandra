@@ -107,7 +107,8 @@ fn listen(
     let actions = executor_thread(on_error.clone());
     let state = keyboard.clone();
     // Só pergunta a origem das teclas quando algum atalho é de um dispositivo.
-    let origins = if by_device(keyboard) {
+    let wants_origin = by_device(keyboard);
+    let origins = if wants_origin {
         match Source::start() {
             Ok(source) => Some(Arc::new(source)),
             Err(e) => {
@@ -138,10 +139,12 @@ fn listen(
     let mut ticks = 0u32;
     // Permissão retirada com a escuta ativa pode travar a entrada: sai na hora.
     // Mudou entre atalhos de qualquer dispositivo e de um só: recomeça a escuta.
+    // Se a origem falhar ao ligar, os atalhos de dispositivo ficam parados (não valem
+    // sem origem) e os demais seguem, sem reiniciar a escuta.
     while !stop.load(Ordering::Relaxed)
         && trusted()
         && needed(keyboard)
-        && by_device(keyboard) == origins.is_some()
+        && by_device(keyboard) == wants_origin
     {
         // O sistema desliga a escuta se ela demorar: religar é inofensivo.
         tap.enable();
