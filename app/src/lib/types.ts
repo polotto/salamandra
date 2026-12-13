@@ -169,7 +169,16 @@ export interface CustomActions {
 
 export type HyperSource = "CapsLock" | "RightCommand" | "RightOption";
 
+/** Dispositivo que manda teclas: o par USB fornecedor e produto. */
+export interface KeySource {
+  vendor: number;
+  product: number;
+  name: string;
+}
+
 export interface KeyBinding {
+  /** Sem valor, vale a tecla de qualquer dispositivo. */
+  device?: { vendor: number; product: number } | null;
   hyper: boolean;
   modifiers: Modifier[];
   key: string;

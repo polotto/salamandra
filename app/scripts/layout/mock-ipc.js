@@ -113,6 +113,7 @@
     set_tray_text: () => null,
     keyboard_config: () => ({ config: clone(keyboardConfig), load_error: null }),
     set_keyboard_config: (a) => { keyboardConfig = a.config; return null; },
+    key_sources: () => [{ vendor: 1240, product: 64576, name: "Perdition 2" }, { vendor: 9610, product: 73, name: "K500-B94" }],
     installed_apps: () => ["Google Chrome", "Terminal", "Visual Studio Code", "Notes", "Spotify", "Safari"],
     app_version: () => "0.4.1",
     permissions: () => [

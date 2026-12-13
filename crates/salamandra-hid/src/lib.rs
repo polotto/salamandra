@@ -117,6 +117,45 @@ fn enumerate(api: &HidApi) -> Vec<(&'static DeviceSpec, &hidapi::DeviceInfo)> {
     found
 }
 
+/// Dispositivo que pode mandar teclas para o computador.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeySource {
+    pub vendor: u16,
+    pub product: u16,
+    pub name: String,
+}
+
+/// Dispositivos conectados que se apresentam como teclado (o mouse com teclas
+/// de macro entra), um por par fornecedor e produto. Só enumera; não abre nada.
+pub fn key_sources() -> Result<Vec<KeySource>, Error> {
+    let api = HidApi::new().map_err(io)?;
+    let mut found: Vec<KeySource> = Vec::new();
+    for info in api.device_list() {
+        // Teclado: página Genérico (0x01), uso 6.
+        if info.usage_page() != 0x01 || info.usage() != 0x06 {
+            continue;
+        }
+        let (vendor, product) = (info.vendor_id(), info.product_id());
+        if found
+            .iter()
+            .any(|d| d.vendor == vendor && d.product == product)
+        {
+            continue;
+        }
+        let name = info
+            .product_string()
+            .filter(|n| !n.trim().is_empty())
+            .map_or_else(|| format!("{vendor:04x}:{product:04x}"), str::to_string);
+        found.push(KeySource {
+            vendor,
+            product,
+            name,
+        });
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(found)
+}
+
 /// Modelos suportados que estão conectados agora.
 pub fn connected_models() -> Result<Vec<&'static DeviceSpec>, Error> {
     let api = HidApi::new().map_err(io)?;
