@@ -1,5 +1,5 @@
 import { invoke, listen, type Unlisten } from "./bridge";
-import type { DeviceLayout, GameLightState, KeysState, MacroSlot, MacroStep, LightState, ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, MacroEvent, Profile, Snapshot } from "./types";
+import type { DeviceLayout, GameLightState, KeysState, MacroSlot, MacroStep, LightState, ConnectedMouse, CustomActions, DeviceEvent, KeyboardConfig, KeySource, MacroEvent, Profile, Snapshot } from "./types";
 
 export const connect = (model?: string) => invoke<Snapshot>("connect", { model });
 export const connectedMice = () => invoke<ConnectedMouse[]>("connected_mice");
@@ -27,6 +27,7 @@ export const onServiceError = (f: (msg: string) => void): Promise<Unlisten> =>
 export const setTrayText = (open: string, quit: string) => invoke<void>("set_tray_text", { open, quit });
 export const keyboardConfig = () => invoke<{ config: KeyboardConfig; load_error: string | null }>("keyboard_config");
 export const setKeyboardConfig = (config: KeyboardConfig) => invoke<void>("set_keyboard_config", { config });
+export const keySources = () => invoke<KeySource[]>("key_sources");
 export const installedApps = () => invoke<string[]>("installed_apps");
 export const appVersion = () => invoke<string>("app_version");
 export type PermissionItem = { id: string; status: "granted" | "missing" | "manual"; can_open: boolean };

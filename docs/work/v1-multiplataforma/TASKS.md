@@ -75,5 +75,6 @@ Esta versão porta para Rust + wry/tao e completa o que falta.
 - [x] F.11 dispositivo ativo: `keyboard_model` dá o id do primeiro modelo de teclado do registro quando há teclado ligado (com mais de um modelo, trocar pelo probe do HID: F.13), que escolhe o desenho (`app.keyboardLayoutId`)
 - [ ] F.12 camada Fn: Fn + F1 a F12 (entradas 180 a 191) editáveis na tela Teclas, numa fileira `layer: "fn"` do desenho; falta testar a gravação no teclado real
 - [ ] F.13 layout de mouse (precisa da posição física dos botões do M901-1; hoje a tela é uma lista) , Fn + Win/Esc/setas (funções de firmware, não trocadas) e `keyboard_model` pelo probe do HID quando houver mais de um teclado
+- [ ] F.15 atalho por dispositivo (macOS): o atalho global aceita "Só no dispositivo" (par USB fornecedor e produto). O sistema não diz a origem da tecla, então o serviço lê o IOKit (`hid_source_macos.rs`) e casa com o evento por tempo (até 25 ms). Falta testar no hardware: tecla 1 do mouse M901-1 dispara e a 1 do teclado não; a permissão de Monitoramento de Entrada ainda não está no cartão de permissões
 - [ ] F.6 conferir Hyper e janelas (PR 38) no Mac Air
 - [x] F.7 rodada de qualidade do layout: `node app/scripts/layout/shots.mjs` (capturas e medição)

@@ -4,12 +4,12 @@
   import KeyPicker from "./KeyPicker.svelte";
   import ShortcutRecorder from "./ShortcutRecorder.svelte";
   import ModifierChecks from "./ModifierChecks.svelte";
-  import { keyboardConfig, setKeyboardConfig } from "./api";
+  import { keySources, keyboardConfig, setKeyboardConfig } from "./api";
   import { hostKeyFromEvent, hostKeyOptions } from "./hostKeys";
   import { drafts } from "./drafts.svelte";
   import { t } from "./i18n.svelte";
   import { presets, withPreset } from "./keyboardPresets";
-  import type { HyperSource, KeyboardConfig, Modifier } from "./types";
+  import type { HyperSource, KeyBinding, KeySource, KeyboardConfig, Modifier } from "./types";
 
   let { serviceError = null }: { serviceError?: string | null } = $props();
 
@@ -32,7 +32,31 @@
   const dirty = $derived(JSON.stringify(store.draft) !== JSON.stringify(store.saved));
   const hyperOff = $derived(store.draft !== null && !store.draft.hyper.enabled && store.draft.bindings.some((b) => b.hyper));
 
+  let inputs = $state<KeySource[]>([]);
+  const idOf = (d: { vendor: number; product: number }) => `${d.vendor}:${d.product}`;
+  const hex = (n: number) => n.toString(16).padStart(4, "0");
+  async function loadSources() {
+    try {
+      inputs = await keySources();
+    } catch {
+      inputs = [];
+    }
+  }
+  /** Opções do filtro: os conectados e, se o salvo não está, ele mesmo. */
+  function deviceOptions(b: KeyBinding): [string, string][] {
+    const list: [string, string][] = inputs.map((d) => [idOf(d), d.name]);
+    if (b.device && !list.some(([id]) => id === idOf(b.device!))) {
+      list.push([idOf(b.device), `${hex(b.device.vendor)}:${hex(b.device.product)} (${t("desconectado")})`]);
+    }
+    return list;
+  }
+  function pickDevice(b: KeyBinding, id: string) {
+    const [vendor, product] = id.split(":").map(Number);
+    b.device = id === "" ? null : { vendor, product };
+  }
+
   onMount(async () => {
+    loadSources();
     // Voltando de outra aba, o rascunho continua como estava.
     if (store.draft) return;
     try {
@@ -47,7 +71,7 @@
 
   function add() {
     message = null;
-    store.draft?.bindings.push({ hyper: store.draft.hyper.enabled, modifiers: [], key: "", action: { type: "OpenApp", name: "" } });
+    store.draft?.bindings.push({ device: null, hyper: store.draft.hyper.enabled, modifiers: [], key: "", action: { type: "OpenApp", name: "" } });
   }
 
   function addPreset(id: string) {
@@ -154,6 +178,17 @@
                   binding.key = key;
                 }}
               />
+              <label class="device">
+                <span class="label">{t("Só no dispositivo")}</span>
+                <select
+                  value={binding.device ? idOf(binding.device) : ""}
+                  onfocus={loadSources}
+                  onchange={(e) => pickDevice(binding, e.currentTarget.value)}
+                >
+                  <option value="">{t("Qualquer dispositivo")}</option>
+                  {#each deviceOptions(binding) as [id, name]}<option value={id}>{name}</option>{/each}
+                </select>
+              </label>
               <details class="manual">
                 <summary>{t("Ajustar à mão")}</summary>
                 <ModifierChecks
@@ -298,6 +333,13 @@
   }
   .line:not(.trigger) :global(select) {
     width: 100%;
+  }
+  .device {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   .manual {
     flex-basis: 100%;

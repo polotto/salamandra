@@ -19,6 +19,7 @@ use salamandra_driver_redragon::custom::{Modifier, Op};
 use salamandra_driver_redragon::keyboard::{Decision, HyperSource, Keyboard};
 use salamandra_driver_redragon::Error;
 
+use crate::hid_source_macos::Source;
 use crate::Executor;
 
 /// Código virtual do F18, para onde a tecla do Hyper é remapeada.
@@ -49,6 +50,13 @@ fn needed(keyboard: &Mutex<Keyboard>) -> bool {
         let config = k.config();
         config.hyper.enabled || !config.bindings.is_empty()
     })
+}
+
+/// Algum atalho vale só para um dispositivo?
+fn by_device(keyboard: &Mutex<Keyboard>) -> bool {
+    keyboard
+        .lock()
+        .is_ok_and(|k| k.config().bindings.iter().any(|b| b.device.is_some()))
 }
 
 /// Cuida do teclado até `stop`: escuta só quando há atalho e permissão, e
@@ -98,12 +106,26 @@ fn listen(
 ) -> Result<(), Error> {
     let actions = executor_thread(on_error.clone());
     let state = keyboard.clone();
+    // Só pergunta a origem das teclas quando algum atalho é de um dispositivo.
+    let wants_origin = by_device(keyboard);
+    let origins = if wants_origin {
+        match Source::start() {
+            Ok(source) => Some(Arc::new(source)),
+            Err(e) => {
+                on_error(&e);
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let from = origins.clone();
     let tap = CGEventTap::new(
         CGEventTapLocation::HID,
         CGEventTapPlacement::HeadInsertEventTap,
         CGEventTapOptions::Default,
         vec![CGEventType::KeyDown, CGEventType::KeyUp],
-        move |_, kind, event| handle(&state, &actions, kind, event),
+        move |_, kind, event| handle(&state, &actions, from.as_deref(), kind, event),
     )
     .map_err(|()| Error::Io("o sistema recusou a escuta do teclado".into()))?;
     let source = tap
@@ -116,7 +138,14 @@ fn listen(
     let mut applied = None;
     let mut ticks = 0u32;
     // Permissão retirada com a escuta ativa pode travar a entrada: sai na hora.
-    while !stop.load(Ordering::Relaxed) && trusted() && needed(keyboard) {
+    // Mudou entre atalhos de qualquer dispositivo e de um só: recomeça a escuta.
+    // Se a origem falhar ao ligar, os atalhos de dispositivo ficam parados (não valem
+    // sem origem) e os demais seguem, sem reiniciar a escuta.
+    while !stop.load(Ordering::Relaxed)
+        && trusted()
+        && needed(keyboard)
+        && by_device(keyboard) == wants_origin
+    {
         // O sistema desliga a escuta se ela demorar: religar é inofensivo.
         tap.enable();
         let wanted = keyboard.lock().ok().and_then(|k| {
@@ -186,6 +215,7 @@ fn executor_thread(on_error: impl Fn(&Error) + Send + 'static) -> Sender<Vec<Op>
 fn handle(
     keyboard: &Mutex<Keyboard>,
     actions: &Sender<Vec<Op>>,
+    source: Option<&Source>,
     kind: CGEventType,
     event: &CGEvent,
 ) -> CallbackResult {
@@ -194,11 +224,14 @@ fn handle(
     if sender == i64::from(std::process::id()) {
         return CallbackResult::Keep;
     }
+    let down = matches!(kind, CGEventType::KeyDown);
+    let repeat = event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
+    // Pergunta sempre, mesmo para teclas sem atalho: gasta o aviso do IOKit.
+    let origin = source.and_then(|s| s.device_for(down, repeat));
     let Ok(mut keyboard) = keyboard.lock() else {
         return CallbackResult::Keep;
     };
     let code = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
-    let down = matches!(kind, CGEventType::KeyDown);
     if code == F18 && keyboard.config().hyper.enabled {
         keyboard.hyper(down);
         return CallbackResult::Drop;
@@ -211,8 +244,7 @@ fn handle(
         .filter(|(_, f)| flags.contains(*f))
         .map(|(m, _)| *m)
         .collect();
-    let repeat = event.get_integer_value_field(EventField::KEYBOARD_EVENT_AUTOREPEAT) != 0;
-    match keyboard.key(&name, &held, down, repeat) {
+    match keyboard.key(&name, &held, down, repeat, origin) {
         Decision::Pass => CallbackResult::Keep,
         Decision::Swallow => CallbackResult::Drop,
         Decision::Add(modifiers) => {

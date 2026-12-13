@@ -97,6 +97,10 @@ impl<G: MouseGateway, F: Files + Clone> Backend<G, F> {
                 self.keyboard.lock().map_err(poisoned)?.replace(config);
                 Ok(Value::Null)
             }
+            "key_sources" => out(salamandra_hid::key_sources()?
+                .into_iter()
+                .map(|d| json!({ "vendor": d.vendor, "product": d.product, "name": d.name }))
+                .collect::<Vec<_>>()),
             "keyboard_light" => out(self.light.state()?),
             "set_keyboard_light" => out(self.light.apply(
                 arg(args, "pattern")?,

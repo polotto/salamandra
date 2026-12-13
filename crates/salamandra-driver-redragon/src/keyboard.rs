@@ -44,9 +44,22 @@ impl Default for HyperKey {
     }
 }
 
+/// Dispositivo de entrada que um atalho aceita: o par USB fornecedor e produto.
+/// Dois teclados iguais contam como um só.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct InputDevice {
+    pub vendor: u16,
+    pub product: u16,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct KeyBinding {
+    /// `None` aceita a tecla de qualquer dispositivo. Com valor, só vale se a
+    /// tecla vier desse dispositivo; origem desconhecida não vale.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub device: Option<InputDevice>,
     /// Exige o Hyper segurado. `modifiers` são os apertados além dele; um
     /// atalho sem modificadores vale se nenhum outro combinar exatamente.
     pub hyper: bool,
@@ -93,7 +106,8 @@ impl KeyboardConfig {
             let Some(key) = parse_key(&b.key) else {
                 return invalid(format!("tecla desconhecida: {:?}", b.key));
             };
-            if !b.hyper && b.modifiers.iter().all(|m| *m == Modifier::Shift) {
+            // Com um dispositivo escolhido a tecla continua digitável nos outros.
+            if b.device.is_none() && !b.hyper && b.modifiers.iter().all(|m| *m == Modifier::Shift) {
                 return invalid(format!(
                     "{:?}: use o Hyper ou Ctrl, Alt ou Cmd, para a tecla continuar digitável",
                     b.key
@@ -103,7 +117,7 @@ impl KeyboardConfig {
                 return invalid(format!("{:?}: Hyper não é uma ação de tecla", b.key));
             }
             plan(&b.action, os).map_err(|e| Error::Invalid(format!("{:?}: {e}", b.key)))?;
-            let id = (b.hyper, mask(&b.modifiers), key);
+            let id = (b.hyper, mask(&b.modifiers), key, b.device);
             if seen.contains(&id) {
                 return invalid(format!("atalho repetido: {:?}", b.key));
             }
@@ -148,7 +162,7 @@ pub struct Keyboard {
     config: KeyboardConfig,
     os: Os,
     hyper_held: bool,
-    swallowed: BTreeSet<String>,
+    swallowed: BTreeSet<(String, Option<InputDevice>)>,
 }
 
 impl Keyboard {
@@ -185,27 +199,52 @@ impl Keyboard {
     }
 
     /// `modifiers` são os que o usuário está segurando de verdade.
-    pub fn key(&mut self, key: &str, modifiers: &[Modifier], down: bool, repeat: bool) -> Decision {
+    /// `source` é o dispositivo que mandou a tecla, se o sistema soube dizer.
+    pub fn key(
+        &mut self,
+        key: &str,
+        modifiers: &[Modifier],
+        down: bool,
+        repeat: bool,
+        source: Option<InputDevice>,
+    ) -> Decision {
         if !down {
-            if self.swallowed.remove(key) {
+            // Solta a tecla engolida pela origem certa; sem ela, de qualquer origem,
+            // para a tecla não ficar presa no app.
+            let held = self
+                .swallowed
+                .iter()
+                .find(|(k, d)| k == key && (*d == source || source.is_none() || d.is_none()))
+                .cloned();
+            if held.is_some_and(|h| self.swallowed.remove(&h)) {
                 return Decision::Swallow;
             }
             return self.unbound();
         }
         // Tecla que já foi entregue ao app não vira atalho no meio da repetição:
         // engolir a soltura deixaria a tecla presa.
-        if repeat && !self.swallowed.contains(key) {
+        if repeat && !self.swallowed.contains(&(key.to_string(), source)) {
             return self.unbound();
         }
         let held = mask(modifiers);
         let pressed = parse_key(key);
-        let mut candidates = self.config.bindings.iter().filter(|b| {
+        let candidates = self.config.bindings.iter().filter(|b| {
             pressed.is_some() && parse_key(&b.key) == pressed && b.hyper == self.hyper_held
         });
+        // O atalho de um dispositivo vence o de qualquer dispositivo.
+        let accepts = |b: &&KeyBinding| b.device.is_some() && b.device == source;
         let found = candidates
             .clone()
+            .filter(accepts)
+            .chain(candidates.clone().filter(|b| b.device.is_none()))
             .find(|b| mask(&b.modifiers) == held)
-            .or_else(|| candidates.find(|b| b.hyper && b.modifiers.is_empty()));
+            .or_else(|| {
+                candidates
+                    .clone()
+                    .filter(accepts)
+                    .chain(candidates.filter(|b| b.device.is_none()))
+                    .find(|b| b.hyper && b.modifiers.is_empty())
+            });
         let Some(binding) = found else {
             // Soltou o Hyper antes da tecla do atalho: a repetição não vaza.
             if repeat {
@@ -213,7 +252,7 @@ impl Keyboard {
             }
             return self.unbound();
         };
-        self.swallowed.insert(key.to_string());
+        self.swallowed.insert((key.to_string(), source));
         if repeat && !repeats(&binding.action) {
             return Decision::Swallow;
         }
@@ -239,6 +278,7 @@ mod tests {
 
     fn bind(hyper: bool, modifiers: &[Modifier], key: &str, action: CustomAction) -> KeyBinding {
         KeyBinding {
+            device: None,
             hyper,
             modifiers: modifiers.to_vec(),
             key: key.into(),
@@ -258,30 +298,39 @@ mod tests {
     #[test]
     fn hyper_adds_its_modifiers_to_unbound_keys_only_while_held() {
         let mut k = keyboard(vec![]);
-        assert_eq!(k.key("f", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("f", &[], true, false, None), Decision::Pass);
         k.hyper(true);
-        assert!(matches!(k.key("f", &[], true, false), Decision::Add(m) if m.len() == 4));
+        assert!(matches!(k.key("f", &[], true, false, None), Decision::Add(m) if m.len() == 4));
         k.hyper(false);
-        assert_eq!(k.key("f", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("f", &[], true, false, None), Decision::Pass);
     }
 
     #[test]
     fn a_bound_key_runs_and_its_release_is_swallowed_even_after_hyper() {
         let mut k = keyboard(vec![bind(true, &[], "t", builtin(Builtin::Mute))]);
         k.hyper(true);
-        assert!(matches!(k.key("t", &[], true, false), Decision::Run(_)));
+        assert!(matches!(
+            k.key("t", &[], true, false, None),
+            Decision::Run(_)
+        ));
         k.hyper(false);
-        assert_eq!(k.key("t", &[], false, false), Decision::Swallow);
-        assert_eq!(k.key("t", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("t", &[], false, false, None), Decision::Swallow);
+        assert_eq!(k.key("t", &[], true, false, None), Decision::Pass);
     }
 
     #[test]
     fn a_key_already_typed_does_not_become_a_shortcut_while_repeating() {
         let mut k = keyboard(vec![bind(true, &[], "t", builtin(Builtin::VolumeUp))]);
-        assert_eq!(k.key("t", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("t", &[], true, false, None), Decision::Pass);
         k.hyper(true);
-        assert!(matches!(k.key("t", &[], true, true), Decision::Add(_)));
-        assert!(matches!(k.key("t", &[], false, false), Decision::Add(_)));
+        assert!(matches!(
+            k.key("t", &[], true, true, None),
+            Decision::Add(_)
+        ));
+        assert!(matches!(
+            k.key("t", &[], false, false, None),
+            Decision::Add(_)
+        ));
     }
 
     #[test]
@@ -290,7 +339,7 @@ mod tests {
             let mut k = keyboard(vec![bind(true, &[], written, builtin(Builtin::Mute))]);
             k.hyper(true);
             assert!(
-                matches!(k.key(physical, &[], true, false), Decision::Run(_)),
+                matches!(k.key(physical, &[], true, false, None), Decision::Run(_)),
                 "{written}"
             );
         }
@@ -300,10 +349,13 @@ mod tests {
     fn releasing_hyper_first_does_not_leak_the_repeating_key() {
         let mut k = keyboard(vec![bind(true, &[], "t", builtin(Builtin::Mute))]);
         k.hyper(true);
-        assert!(matches!(k.key("t", &[], true, false), Decision::Run(_)));
+        assert!(matches!(
+            k.key("t", &[], true, false, None),
+            Decision::Run(_)
+        ));
         k.hyper(false);
-        assert_eq!(k.key("t", &[], true, true), Decision::Swallow);
-        assert_eq!(k.key("t", &[], false, false), Decision::Swallow);
+        assert_eq!(k.key("t", &[], true, true, None), Decision::Swallow);
+        assert_eq!(k.key("t", &[], false, false, None), Decision::Swallow);
     }
 
     #[test]
@@ -319,12 +371,12 @@ mod tests {
         ]);
         k.hyper(true);
         assert_eq!(
-            k.key("left", &[Modifier::Shift], true, false),
+            k.key("left", &[Modifier::Shift], true, false, None),
             Decision::Run(vec![Op::Media(crate::custom::MediaKey::PlayPause)])
         );
-        k.key("left", &[], false, false);
+        k.key("left", &[], false, false, None);
         assert_eq!(
-            k.key("left", &[], true, false),
+            k.key("left", &[], true, false, None),
             Decision::Run(vec![Op::Media(crate::custom::MediaKey::Mute)])
         );
     }
@@ -337,10 +389,16 @@ mod tests {
         ]);
         k.hyper(true);
         for key in ["m", "u"] {
-            assert!(matches!(k.key(key, &[], true, false), Decision::Run(_)));
+            assert!(matches!(
+                k.key(key, &[], true, false, None),
+                Decision::Run(_)
+            ));
         }
-        assert_eq!(k.key("m", &[], true, true), Decision::Swallow);
-        assert!(matches!(k.key("u", &[], true, true), Decision::Run(_)));
+        assert_eq!(k.key("m", &[], true, true, None), Decision::Swallow);
+        assert!(matches!(
+            k.key("u", &[], true, true, None),
+            Decision::Run(_)
+        ));
     }
 
     #[test]
@@ -351,13 +409,13 @@ mod tests {
             "p",
             builtin(Builtin::PlayPause),
         )]);
-        assert_eq!(k.key("p", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("p", &[], true, false, None), Decision::Pass);
         assert_eq!(
-            k.key("p", &[Modifier::Ctrl, Modifier::Alt], true, false),
+            k.key("p", &[Modifier::Ctrl, Modifier::Alt], true, false, None),
             Decision::Pass
         );
         assert!(matches!(
-            k.key("p", &[Modifier::Ctrl], true, false),
+            k.key("p", &[Modifier::Ctrl], true, false, None),
             Decision::Run(_)
         ));
     }
@@ -366,7 +424,7 @@ mod tests {
     fn disabled_hyper_does_nothing() {
         let mut k = Keyboard::new(KeyboardConfig::default(), Os::MacOs);
         k.hyper(true);
-        assert_eq!(k.key("a", &[], true, false), Decision::Pass);
+        assert_eq!(k.key("a", &[], true, false, None), Decision::Pass);
     }
 
     #[test]
@@ -383,5 +441,93 @@ mod tests {
             bind(true, &[], "A", mute())
         ])
         .is_err());
+    }
+
+    const MOUSE: InputDevice = InputDevice {
+        vendor: 0x04d9,
+        product: 0xfc40,
+    };
+    const KEYS: InputDevice = InputDevice {
+        vendor: 0x258a,
+        product: 0x0049,
+    };
+
+    fn from(device: InputDevice, key: &str, action: CustomAction) -> KeyBinding {
+        KeyBinding {
+            device: Some(device),
+            ..bind(false, &[], key, action)
+        }
+    }
+
+    #[test]
+    fn a_device_shortcut_runs_only_for_that_device() {
+        let mut k = keyboard(vec![from(MOUSE, "1", builtin(Builtin::Mute))]);
+        assert!(matches!(
+            k.key("1", &[], true, false, Some(MOUSE)),
+            Decision::Run(_)
+        ));
+        assert_eq!(
+            k.key("1", &[], false, false, Some(MOUSE)),
+            Decision::Swallow
+        );
+        // A mesma tecla em outro teclado, ou de origem desconhecida, segue normal.
+        assert_eq!(k.key("1", &[], true, false, Some(KEYS)), Decision::Pass);
+        assert_eq!(k.key("1", &[], true, false, None), Decision::Pass);
+    }
+
+    #[test]
+    fn the_device_shortcut_wins_over_the_any_device_one() {
+        let mut k = keyboard(vec![
+            bind(true, &[], "1", builtin(Builtin::VolumeUp)),
+            KeyBinding {
+                hyper: true,
+                ..from(MOUSE, "1", builtin(Builtin::Mute))
+            },
+        ]);
+        k.hyper(true);
+        assert_eq!(
+            k.key("1", &[], true, false, Some(MOUSE)),
+            Decision::Run(plan(&builtin(Builtin::Mute), Os::MacOs).unwrap())
+        );
+        k.key("1", &[], false, false, Some(MOUSE));
+        assert_eq!(
+            k.key("1", &[], true, false, Some(KEYS)),
+            Decision::Run(plan(&builtin(Builtin::VolumeUp), Os::MacOs).unwrap())
+        );
+    }
+
+    #[test]
+    fn validation_keeps_the_same_key_for_two_devices_but_not_twice() {
+        let check = |bindings| {
+            KeyboardConfig {
+                bindings,
+                ..KeyboardConfig::default()
+            }
+            .validate(Os::MacOs)
+        };
+        let mute = || builtin(Builtin::Mute);
+        assert!(check(vec![from(MOUSE, "1", mute()), from(KEYS, "1", mute())]).is_ok());
+        assert!(check(vec![from(MOUSE, "1", mute()), from(MOUSE, "1", mute())]).is_err());
+        // Sem dispositivo, a tecla solta continua proibida.
+        assert!(check(vec![bind(false, &[], "1", mute())]).is_err());
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn an_old_file_without_a_device_still_loads() {
+        let json = r#"{"hyper":true,"modifiers":[],"key":"a","action":{"type":"Hyper"}}"#;
+        let b: KeyBinding = serde_json::from_str(json).unwrap();
+        assert_eq!(b.device, None);
+    }
+
+    #[test]
+    fn a_release_without_origin_frees_the_swallowed_key() {
+        let mut k = keyboard(vec![from(MOUSE, "1", builtin(Builtin::Mute))]);
+        assert!(matches!(
+            k.key("1", &[], true, false, Some(MOUSE)),
+            Decision::Run(_)
+        ));
+        assert_eq!(k.key("1", &[], false, false, None), Decision::Swallow);
+        assert_eq!(k.key("1", &[], false, false, None), Decision::Pass);
     }
 }
