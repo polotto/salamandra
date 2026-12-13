@@ -339,7 +339,7 @@ pub fn run(
 }
 
 #[cfg(target_os = "macos")]
-mod hid_source_macos;
+pub mod hid_source_macos;
 #[cfg(target_os = "macos")]
 pub mod keyboard_macos;
 #[cfg(target_os = "macos")]

@@ -27,6 +27,10 @@
       title: t("Acessibilidade (macOS)"),
       detail: t("Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. Se ele já aparece ligado e continua faltando, remova a entrada com o botão − e adicione de novo."),
     }),
+    input_monitoring: () => ({
+      title: t("Monitoramento de Entrada (macOS)"),
+      detail: t("Precisa para um atalho valer só para um dispositivo (por exemplo, só o mouse). Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Monitoramento de Entrada. O app só vê de qual dispositivo veio a tecla, nunca qual tecla foi."),
+    }),
     first_open: () => ({
       title: t("Primeira abertura (macOS)"),
       detail: t("O app não é assinado. Se o macOS bloquear, abra Ajustes do Sistema > Privacidade e Segurança e clique em Abrir Mesmo Assim."),

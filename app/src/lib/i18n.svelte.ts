@@ -123,6 +123,8 @@ const en: Record<string, string> = {
   "Liberado": "Allowed",
   "Falta liberar": "Needs your approval",
   "Só você faz": "Only you can do this",
+  "Monitoramento de Entrada (macOS)": "Input Monitoring (macOS)",
+  "Precisa para um atalho valer só para um dispositivo (por exemplo, só o mouse). Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Monitoramento de Entrada. O app só vê de qual dispositivo veio a tecla, nunca qual tecla foi.": "Needed for a shortcut to apply to one device only (for example, only the mouse). Allow Salamandra in System Settings > Privacy & Security > Input Monitoring. The app only sees which device sent a key, never which key it was.",
   "Acessibilidade (macOS)": "Accessibility (macOS)",
   "Precisa para os atalhos do teclado, a tecla Hyper e a organização de janelas. Libere o Salamandra em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade. Se ele já aparece ligado e continua faltando, remova a entrada com o botão − e adicione de novo.": "Needed for keyboard shortcuts, the Hyper key and window management. Allow Salamandra in System Settings > Privacy & Security > Accessibility. If it already shows as on and still reads as missing, remove the entry with the − button and add it again.",
   "Primeira abertura (macOS)": "First open (macOS)",

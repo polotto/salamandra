@@ -118,6 +118,7 @@
     app_version: () => "0.4.1",
     permissions: () => [
       { id: "accessibility", status: "missing", can_open: true },
+      { id: "input_monitoring", status: "missing", can_open: true },
       { id: "first_open", status: "manual", can_open: true },
     ],
     open_permission_settings: () => null,
