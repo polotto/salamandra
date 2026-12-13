@@ -1,11 +1,7 @@
-<script module lang="ts">
-  /** Só uma gravação por vez: iniciar outra cancela a anterior. */
-  let cancelActive: (() => void) | null = null;
-</script>
-
 <script lang="ts">
   // Gravar o atalho inteiro: aperte os modificadores e a tecla de uma vez.
   import { t } from "./i18n.svelte";
+  import { claimRecording, releaseRecording } from "./recording";
   import { hostKeyFromEvent, hostKeyOptions, isMac } from "./hostKeys";
   import type { Modifier } from "./types";
 
@@ -56,8 +52,7 @@
   }
 
   function start() {
-    cancelActive?.();
-    cancelActive = stop;
+    claimRecording(stop);
     unknown = false;
     held = [];
     recording = true;
@@ -66,7 +61,7 @@
   }
 
   function stop() {
-    if (cancelActive === stop) cancelActive = null;
+    releaseRecording(stop);
     recording = false;
     held = [];
     window.removeEventListener("keydown", capture, true);
