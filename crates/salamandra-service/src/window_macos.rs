@@ -17,7 +17,9 @@ use core_graphics::window::{
 };
 use objc2::MainThreadMarker;
 use objc2_app_kit::NSScreen;
-use salamandra_driver_redragon::window::{neighbor, neighbors, place, Rect, WindowCommand};
+use salamandra_driver_redragon::window::{
+    neighbor, neighbors, place, visible, Rect, WindowCommand,
+};
 use salamandra_driver_redragon::Error;
 
 /// Área útil de cada tela (sem barra de menus e Dock).
@@ -163,6 +165,38 @@ fn set_frame(window: &CFType, to: Rect) -> Result<(), Error> {
     }
 }
 
+/// Roda `f` com a animação de movimento dos apps desligada (o modo
+/// `AXEnhancedUserInterface` anima cada passo e a janela passa por várias
+/// formas até chegar). Devolve o modo como estava.
+fn calm<T>(pids: &[i32], f: impl FnOnce() -> T) -> T {
+    let apps: Vec<(CFType, bool)> = pids
+        .iter()
+        .filter_map(|pid| {
+            let app = application(*pid)?;
+            let on = attribute(&app, "AXEnhancedUserInterface")
+                .and_then(|v| v.downcast::<CFBoolean>())
+                .is_some_and(bool::from);
+            if on {
+                set(
+                    &app,
+                    "AXEnhancedUserInterface",
+                    CFBoolean::false_value().as_CFTypeRef(),
+                );
+            }
+            Some((app, on))
+        })
+        .collect();
+    let result = f();
+    for (app, _) in apps.iter().filter(|(_, on)| *on) {
+        set(
+            app,
+            "AXEnhancedUserInterface",
+            CFBoolean::true_value().as_CFTypeRef(),
+        );
+    }
+    result
+}
+
 /// Janelas comuns visíveis, da frente para trás: dono e lugar.
 fn on_screen() -> Vec<(i32, Rect)> {
     let options = kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements;
@@ -269,6 +303,11 @@ pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
         ));
     }
     windows.retain(|(owner, _)| *owner != own);
+    // Janela coberta por outras não é vizinha de ninguém: o foco e a troca
+    // só olham para o que aparece na tela.
+    let shown = visible(&windows.iter().map(|(_, r)| *r).collect::<Vec<_>>());
+    let mut shown = shown.into_iter();
+    windows.retain(|_| shown.next().unwrap_or(true));
     // A janela do topo daquele app: serve de plano B quando o app não
     // expõe a janela em foco pela Acessibilidade.
     let seen = windows.iter().find(|(p, _)| *p == pid).map(|(_, r)| *r);
@@ -316,13 +355,15 @@ pub(crate) fn run(command: WindowCommand) -> Result<(), Error> {
         WindowCommand::Move(side) if beside(side).is_some() => {
             let (owner, at) = beside(side).ok_or_else(none)?;
             let other = window_at(owner, at).ok_or_else(none)?;
-            set_frame(&other, current)?;
-            set_frame(&focused, at)
+            calm(&[pid, owner], || {
+                set_frame(&other, current)?;
+                set_frame(&focused, at)
+            })
         }
         _ => {
             let screens = SCREENS.read().map(|s| s.clone()).unwrap_or_default();
             let to = place(command, current, &screens).ok_or_else(none)?;
-            set_frame(&focused, to)
+            calm(&[pid], || set_frame(&focused, to))
         }
     }
 }
