@@ -104,6 +104,32 @@ fn spans(a: f64, a_len: f64, b: f64, b_len: f64) -> bool {
     a.max(b) < (a + a_len).min(b + b_len)
 }
 
+/// Quais janelas aparecem de fato. `rects` vem da frente para trás: uma janela
+/// só conta se uma parte razoável dela não está coberta pelas que vêm antes.
+pub fn visible(rects: &[Rect]) -> Vec<bool> {
+    const GRID: usize = 6;
+    let covered = |x: f64, y: f64, above: &[Rect]| {
+        above
+            .iter()
+            .any(|r| x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)
+    };
+    rects
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let free = (0..GRID * GRID)
+                .filter(|n| {
+                    let x = r.x + r.w * ((n % GRID) as f64 + 0.5) / GRID as f64;
+                    let y = r.y + r.h * ((n / GRID) as f64 + 0.5) / GRID as f64;
+                    !covered(x, y, &rects[..i])
+                })
+                .count();
+            // Menos de um quarto à mostra: para quem olha, está escondida.
+            free * 4 >= GRID * GRID
+        })
+        .collect()
+}
+
 /// A tela onde está a maior parte da janela.
 pub fn screen_of(window: Rect, screens: &[Rect]) -> Option<usize> {
     (0..screens.len()).max_by(|&a, &b| {
@@ -219,6 +245,16 @@ mod tests {
             place(WindowCommand::Focus(Side::Left), window, &screens),
             None
         );
+    }
+
+    #[test]
+    fn windows_hidden_behind_others_are_not_visible() {
+        let front = rect(0.0, 0.0, 1000.0, 800.0);
+        let behind = rect(100.0, 100.0, 300.0, 300.0);
+        let side = rect(900.0, 0.0, 500.0, 800.0);
+        // `behind` está toda sob `front`; `side` aparece em quase toda a área.
+        assert_eq!(visible(&[front, behind, side]), [true, false, true]);
+        assert_eq!(visible(&[]), Vec::<bool>::new());
     }
 
     #[test]
