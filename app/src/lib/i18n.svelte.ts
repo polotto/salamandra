@@ -158,6 +158,7 @@ const en: Record<string, string> = {
   "Tela cheia (liga e desliga)": "Full screen (on and off)",
   "Centralizar janela": "Center window",
   "Mover janela para a outra tela": "Move window to the other screen",
+  "Mover janela para a tela anterior": "Move window to the previous screen",
   "Escolher...": "Choose...",
   "Gravar": "Record",
   "Gravar atalho": "Record shortcut",

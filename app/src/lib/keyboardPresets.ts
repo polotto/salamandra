@@ -41,7 +41,19 @@ export const presets: Preset[] = [
       hyper("-", builtin("WindowShorter"), ["Shift"]),
       hyper("f", builtin("WindowMaximize")),
       hyper("f", builtin("WindowFullscreen"), ["Shift"]),
-      hyper("l", builtin("WindowNextScreen"), ["Shift", "Alt"]),
+      // Entre monitores: Alt troca "mover janela" por "mandar para a outra tela".
+      hyper("h", builtin("WindowPrevScreen"), ["Alt"]),
+      hyper("l", builtin("WindowNextScreen"), ["Alt"]),
+      hyper("c", builtin("WindowCenter")),
+      hyper("d", builtin("ShowDesktop")),
+      hyper("tab", builtin("MissionControl")),
+      // Fechar, minimizar e ciclar janelas do mesmo app.
+      hyper("w", { type: "Keys", modifiers: [isMac ? "Cmd" : "Alt"], key: isMac ? "w" : "f4" }),
+      hyper("m", isMac ? { type: "Keys", modifiers: ["Cmd"], key: "m" } : { type: "Keys", modifiers: ["Cmd"], key: "down" }),
+      hyper("`", { type: "Keys", modifiers: [isMac ? "Cmd" : "Alt"], key: isMac ? "`" : "tab" }),
+      // Área de trabalho anterior e próxima (macOS: Ctrl+setas; Windows: Win+Ctrl+setas).
+      hyper(",", { type: "Keys", modifiers: isMac ? ["Ctrl"] : ["Cmd", "Ctrl"], key: "left" }),
+      hyper(".", { type: "Keys", modifiers: isMac ? ["Ctrl"] : ["Cmd", "Ctrl"], key: "right" }),
     ],
   },
 ];

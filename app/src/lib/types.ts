@@ -149,7 +149,8 @@ export type Builtin =
   | "WindowMaximize"
   | "WindowFullscreen"
   | "WindowCenter"
-  | "WindowNextScreen";
+  | "WindowNextScreen"
+  | "WindowPrevScreen";
 
 export type CustomAction =
   | { type: "Keys"; modifiers: Modifier[]; key: string }

@@ -24,6 +24,7 @@ pub enum WindowCommand {
     Fullscreen,
     Center,
     NextScreen,
+    PrevScreen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -140,8 +141,13 @@ pub fn place(command: WindowCommand, window: Rect, screens: &[Rect]) -> Option<R
             y: screen.y + (screen.h - window.h) / 2.0,
             ..window
         },
-        WindowCommand::NextScreen => {
-            let next = screens[(at + 1) % screens.len()];
+        WindowCommand::NextScreen | WindowCommand::PrevScreen => {
+            let step = if command == WindowCommand::NextScreen {
+                1
+            } else {
+                screens.len() - 1
+            };
+            let next = screens[(at + step) % screens.len()];
             // Mantém a posição e o tamanho proporcionais.
             let (sx, sy) = (next.w / screen.w, next.h / screen.h);
             Rect {
@@ -225,6 +231,15 @@ mod tests {
         assert_eq!(
             place(WindowCommand::NextScreen, window, &screens),
             Some(rect(1000.0, 0.0, 1000.0, 1600.0))
+        );
+        // Voltar leva a janela de volta, com as proporções da tela de origem.
+        assert_eq!(
+            place(
+                WindowCommand::PrevScreen,
+                rect(1000.0, 0.0, 1000.0, 1600.0),
+                &screens
+            ),
+            Some(rect(0.0, 0.0, 500.0, 800.0))
         );
     }
 }
