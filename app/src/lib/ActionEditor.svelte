@@ -52,6 +52,7 @@
     ["WindowFullscreen", "Tela cheia (liga e desliga)"],
     ["WindowCenter", "Centralizar janela"],
     ["WindowNextScreen", "Mover janela para a outra tela"],
+    ["WindowPrevScreen", "Mover janela para a tela anterior"],
     ["MissionControl", "Mission Control"],
     ["Launchpad", "Launchpad (macOS)"],
     ["ShowDesktop", "Mostrar a área de trabalho"],

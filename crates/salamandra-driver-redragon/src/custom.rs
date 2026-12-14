@@ -61,6 +61,7 @@ pub enum Builtin {
     WindowFullscreen,
     WindowCenter,
     WindowNextScreen,
+    WindowPrevScreen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -275,6 +276,7 @@ fn builtin(b: Builtin, os: Os) -> Result<Op, Error> {
         (Builtin::WindowFullscreen, Os::MacOs) => Op::Window(WindowCommand::Fullscreen),
         (Builtin::WindowCenter, Os::MacOs) => Op::Window(WindowCommand::Center),
         (Builtin::WindowNextScreen, Os::MacOs) => Op::Window(WindowCommand::NextScreen),
+        (Builtin::WindowPrevScreen, Os::MacOs) => Op::Window(WindowCommand::PrevScreen),
         _ => {
             return Err(Error::Invalid(
                 "organizar janelas só funciona no macOS".into(),
