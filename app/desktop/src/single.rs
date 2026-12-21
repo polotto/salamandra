@@ -1,4 +1,5 @@
 //! Uma cópia só do app. A segunda cópia avisa a primeira e sai.
+//! Só Unix: no Windows ainda não há trava.
 //! A trava é um `flock` em `<config>/app.lock`; o sistema a solta se o app morrer.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +15,9 @@ pub fn acquire(hidden: bool) -> Option<Guard> {
     use std::io::{Read, Seek, Write};
     use std::os::unix::io::AsRawFd;
 
+    // Antes de o PID ficar visível: um SIGUSR1 sem handler encerraria o app.
+    let handler = remember as extern "C" fn(libc::c_int);
+    unsafe { libc::signal(libc::SIGUSR1, handler as libc::sighandler_t) };
     let dir = crate::infra::config_dir();
     let _ = std::fs::create_dir_all(&dir);
     let opened = std::fs::OpenOptions::new()
@@ -42,8 +46,6 @@ pub fn acquire(hidden: bool) -> Option<Guard> {
     let _ = file.rewind();
     let _ = write!(file, "{}", std::process::id());
     let _ = file.flush();
-    let handler = remember as extern "C" fn(libc::c_int);
-    unsafe { libc::signal(libc::SIGUSR1, handler as libc::sighandler_t) };
     Some(Guard(file))
 }
 

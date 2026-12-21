@@ -44,8 +44,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     infra::migrate_config_dir();
     // `--hidden`: abre só na bandeja (usado ao iniciar com o sistema).
     let hidden = std::env::args().any(|a| a == autostart::HIDDEN_FLAG);
-    let Some(_single) = single::acquire(hidden) else {
-        return Ok(());
+    // `--smoke` só imprime a tela e sai: não precisa da trava.
+    let smoke_run = std::env::args().any(|a| a == "--smoke");
+    let _single = if smoke_run {
+        None
+    } else {
+        match single::acquire(hidden) {
+            Some(guard) => Some(guard),
+            None => return Ok(()),
+        }
     };
     let backend = Arc::new(Backend::new(
         HidGateway,
