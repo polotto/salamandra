@@ -10,6 +10,7 @@ mod infra;
 mod permissions;
 mod shell;
 mod signals;
+mod single;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -41,6 +42,18 @@ enum UserEvent {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     signals::install();
     infra::migrate_config_dir();
+    // `--hidden`: abre só na bandeja (usado ao iniciar com o sistema).
+    let hidden = std::env::args().any(|a| a == autostart::HIDDEN_FLAG);
+    // `--smoke` só imprime a tela e sai: não precisa da trava.
+    let smoke_run = std::env::args().any(|a| a == "--smoke");
+    let _single = if smoke_run {
+        None
+    } else {
+        match single::acquire(hidden) {
+            Some(guard) => Some(guard),
+            None => return Ok(()),
+        }
+    };
     let backend = Arc::new(Backend::new(
         HidGateway,
         DiskFiles::new(),
@@ -49,8 +62,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let events = EventLoopBuilder::<UserEvent>::with_user_event().build();
     forward_menu_events(events.create_proxy());
 
-    // `--hidden`: abre só na bandeja (usado ao iniciar com o sistema).
-    let hidden = std::env::args().any(|a| a == autostart::HIDDEN_FLAG);
     let window = WindowBuilder::new()
         .with_title("Salamandra")
         .with_visible(!hidden)
@@ -81,6 +92,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             layout_read = Some(Instant::now());
             salamandra_service::keyboard_macos::refresh_layout();
             salamandra_service::window_macos::refresh_screens();
+        }
+        if single::asked_to_show() {
+            shell::show(&window);
         }
         if signals::asked_to_quit() {
             *flow = ControlFlow::Exit;
